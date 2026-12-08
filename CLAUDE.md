@@ -1,0 +1,114 @@
+# CLAUDE.md – Project Horizon
+
+Diese Datei gibt Claude den Kontext für dieses Unity-Projekt. Sie gilt für jede Sitzung in diesem Repository.
+
+## 1. Projektüberblick
+
+- **Arbeitstitel:** Project Horizon (Platzhalter, der endgültige Name kommt später; das Präfix „Project“ soll bleiben)
+- **Genre:** PC-exklusives Open-World Action-Adventure mit Rollenspiel-Elementen
+- **Perspektive:** Third-Person
+- **Setting:** High-Fantasy mit Magie, fotorealistischer Look mit etwas stilisierter, weniger „gritty“ Darstellung
+- **Modell:** Singleplayer, Premium-Kaufspiel, kein Live-Service, keine Lootboxen
+- **Konzept:** Game Concept Document (GCD) v6, liegt als PDF vor
+
+### Altersfreigabe: USK 12 / PEGI 12 (verbindlich)
+
+Alles, was gebaut wird, muss zu USK 12 passen:
+- Keine Blut- oder Verletzungsdarstellung. Besiegte Gegner werden kampfunfähig, nicht getötet dargestellt.
+- Zielpersonen werden überwältigt und gefesselt, niemals getötet oder exekutiert.
+- Kneipenschlägereien sind unbewaffnet und cartoonhaft.
+- Glücksspiel nur um die Spielwährung, nicht um Alkohol.
+- Dunkle Story-Themen (Verschwörung, Verrat) sind erlaubt, solange die Darstellung nicht drastisch ist.
+
+### Kernsysteme laut Konzept
+
+- **Gilden-Rangsystem:** Aufstieg von Rang 10 bis Rang 1. Jeder Aufstieg löst ein Story-Trigger-Event aus. Bestimmte Ämter sind an Ränge gebunden (Job-Gating).
+- **Reputation:** Beliebtheit (1–10, Start 5) und Bekanntheit (verstärkt die Wirkung). Beides steuert Preise, Mieten, Dialoge und das Verhalten der Wachen.
+- **Kampf:** Drei Stile, Magie (Feuer, Eis, Blitz), Nahkampf und Fernkampf. Der gewählte Hauptstil geht bis 100 %, die anderen beiden bis maximal 50 %.
+- **Leben & Rüstung:** 100 HP Gesundheit plus 100 HP Rüstungsleiste.
+- **Wirtschaft:** Währung Aether-Kronen (AK), fünf Item-Stufen (Normal, Rare, Super Rare, Legendary, Mythic), Schmiede, Schwarzmarkt.
+- **Crafting & Housing:** Kochstellen und Ambosse, Gasthäuser, Wohnungen mieten oder kaufen.
+- **Infiltration & Verkleidung:** Skilltree für Schleichen, Einbruch und Sabotage, Verkleidungen, Identitätstrank.
+- **Fahndungssystem:** Aufträge gegen humanoide Zielpersonen mit Tagesabläufen, immer Lebendfestnahme.
+- **Tavernen:** Umhör-Skill, Minispiele (Würfel, Karten, Zielwurf), stilisierte Kneipenprügeleien.
+- **Welt:** dynamisches Wetter mit Spielauswirkung, Freiklettern, Greifhaken, Gleiter, Reittiere, Schnellreise über Aether-Monolithen, Rätsel-Dungeons mit Elementarmagie.
+- **Begleiter- oder Solo-Modus.**
+
+Noch offen laut Konzept: Tag/Nacht-Zyklus, Stealth-Erkennung (Sichtkegel, Lärm, Alarmstufen), Gefangennahme des Spielers sowie alle konkreten Zahlen und das Balancing. Bei Fragen zu Systemdetails nicht raten, sondern nachfragen.
+
+## 2. Technik
+
+- **Engine:** Unity 6.3 LTS (Editor 6000.3.x) mit Universal Render Pipeline (URP)
+- **Sprache:** C#
+- **Eingabe:** Neues Input System (Paket `com.unity.inputsystem`, in den Player Settings ist nur das neue System aktiv). Die Aktionen liegen in `Assets/InputSystem_Actions.inputactions`.
+- **Versionskontrolle:** Git mit GitHub (`Luk-Code27/Project_Horizon`), Branch `main`
+- **Große Dateien:** Git LFS über `.gitattributes`. Kommt ein neuer Binär-Dateityp dazu (z. B. `.tga`, `.jpg`, `.exr`, `.ogg`, `.mp4`), wird er dort ergänzt, bevor die erste solche Datei committet wird.
+- **Nicht committen:** `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `Build/` (regelt die `.gitignore`)
+- **Immer mitcommitten:** die `.meta`-Dateien zu jedem Asset
+
+### Ordnerstruktur unter Assets
+
+Alle eigenen Inhalte liegen unter `Assets/_Project/`. So bleiben sie getrennt von Paketen aus dem Asset Store, die meist eigene Ordner direkt unter `Assets/` anlegen.
+
+```
+Assets/
+├── _Project/
+│   ├── Scripts/
+│   │   ├── Player/        Steuerung, Bewegung, Spielerwerte
+│   │   ├── Camera/        Kamera-Logik
+│   │   ├── Combat/        Kampf, Magie, Schaden
+│   │   ├── Systems/       Rang, Reputation, Wirtschaft, Wetter usw.
+│   │   ├── UI/            HUD und Menüs
+│   │   └── Utilities/     kleine Hilfsklassen
+│   ├── Prefabs/           wiederverwendbare Objekte (Spieler, Gegner, Requisiten)
+│   ├── Scenes/            Spielszenen (z. B. TestGround)
+│   ├── Materials/         Materialien (URP/Lit)
+│   ├── Art/
+│   │   ├── Models/        3D-Modelle (.fbx, .blend)
+│   │   ├── Textures/      Texturen
+│   │   └── Animations/    Animationen und Animator Controller
+│   ├── Audio/
+│   │   ├── Music/
+│   │   └── SFX/
+│   ├── Input/             Input-Action-Assets
+│   ├── ScriptableObjects/ Daten-Assets (z. B. Bewegungswerte, Item-Daten)
+│   └── UI/                UI-Grafiken und Schriften
+├── Settings/              URP-Einstellungen (von Unity angelegt, bleibt hier)
+└── (Asset-Store-Pakete)
+```
+
+Regeln dazu:
+- Dateien **nur im Unity-Editor** verschieben oder umbenennen, nicht im Datei-Explorer, sonst gehen Verweise kaputt.
+- Ordnernamen auf Englisch, PascalCase.
+- Die Beispielinhalte aus der Projektvorlage (`TutorialInfo/`, `Readme.asset`, `SampleScene`) können entfernt werden, sobald die eigene Testszene steht.
+
+## 3. Code-Regeln
+
+- Sauberer, gut lesbarer C#-Code mit klaren, sprechenden Namen.
+- **Kommentare auf Deutsch, Code und Namen auf Englisch.**
+- Namenskonventionen: Klassen, Methoden und Properties in `PascalCase`, private Felder in `camelCase`, Konstanten in `PascalCase`. Ein Skript pro Datei, Dateiname gleich Klassenname.
+- **Kleine, getrennte Skripte statt großer Klassen.** Jedes Skript hat eine Aufgabe (z. B. `PlayerMovement`, `PlayerJump`, `CameraFollow` statt einem großen `PlayerController`).
+- **Einstellbare Werte über `[SerializeField] private`** im Inspector, nicht hart im Code und nicht als `public`-Feld. Dazu `[Tooltip("...")]` auf Deutsch und, wo sinnvoll, `[Header]` und `[Range]`.
+- Für die Steuerung das **neue Input System** verwenden (Input Actions). Nie die alte `Input`-Klasse (`Input.GetKey`, `Input.GetAxis`).
+- Benötigte Komponenten über `[RequireComponent]` absichern. Verweise im `Awake` holen und nicht jedes Frame mit `GetComponent` oder `Find` suchen.
+- Physik-Bewegung in `FixedUpdate`, Eingaben und Kamera in `Update` bzw. `LateUpdate`.
+- Inhalte immer USK-12-konform (siehe oben).
+
+## 4. Arbeitsweise
+
+- **Erst planen, dann bauen:** Bei jeder größeren Aufgabe zuerst einen kurzen Plan vorstellen und auf Luks Freigabe warten. Erst danach Code schreiben.
+- **Kleine Schritte:** Jeder Schritt soll für sich in Unity testbar sein.
+- **Test-Anleitung nach jedem Schritt:** Kurz erklären, wie man den Schritt im Unity-Editor testet (was in Play Mode passieren soll, welche Taste was tut).
+- **Unity-Schritte genau erklären:** Luk ist Unity-Einsteiger. Arbeitsschritte im Editor Schritt für Schritt beschreiben, mit genauen Menüpfaden und Namen, z. B. „Im Hierarchy-Fenster das Objekt `Player` anklicken, im Inspector auf *Add Component* klicken und `PlayerMovement` eingeben“. Auch angeben, welche Felder im Inspector womit befüllt werden.
+- **Commits nur nach Okay:** Erst nach Luks Okay committen und pushen. Kurze Commit-Nachricht auf Deutsch, z. B. „Spielerbewegung mit Laufen und Rennen“.
+- Bei Unklarheiten im Konzept nachfragen statt annehmen.
+
+## 5. Aktueller Stand und nächstes Ziel
+
+**Stand:** Leeres Unity-Projekt (URP-Vorlage) ist angelegt und mit GitHub verbunden. Außer den Vorlage-Inhalten gibt es noch keine eigenen Assets oder Skripte.
+
+**Nächstes Ziel: spielbarer Prototyp**
+1. Ordnerstruktur unter `Assets/_Project/` anlegen
+2. Kleines Testgelände (Boden, ein paar Hindernisse, Rampe, Stufen) in einer Szene `TestGround`
+3. Third-Person-Figur (vorerst eine Kapsel als Platzhalter) mit Laufen, Rennen und Springen über das neue Input System
+4. Kamera, die der Figur folgt und sich mit der Maus drehen lässt
