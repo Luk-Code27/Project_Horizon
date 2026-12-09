@@ -1,0 +1,92 @@
+using UnityEngine;
+
+namespace ProjectHorizon.Player
+{
+    /// <summary>
+    /// Bewegt die Figur relativ zur Kamera (Laufen und Rennen) und dreht sie in Laufrichtung.
+    /// Der Character Controller ist kein Physik-Rigidbody, deshalb läuft die Bewegung in Update.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController), typeof(PlayerInputReader), typeof(PlayerGravity))]
+    public class PlayerMovement : MonoBehaviour
+    {
+        [Tooltip("Daten-Asset mit den Bewegungswerten (PlayerMovementSettings).")]
+        [SerializeField] private PlayerMovementSettings settings;
+
+        [Tooltip("Kamera, relativ zu der gelaufen wird. Leer lassen, dann wird die Hauptkamera genommen.")]
+        [SerializeField] private Transform cameraTransform;
+
+        private CharacterController controller;
+        private PlayerInputReader input;
+        private PlayerGravity gravity;
+        private Vector3 horizontalVelocity;
+
+        private void Awake()
+        {
+            controller = GetComponent<CharacterController>();
+            input = GetComponent<PlayerInputReader>();
+            gravity = GetComponent<PlayerGravity>();
+
+            if (cameraTransform == null && Camera.main != null)
+            {
+                cameraTransform = Camera.main.transform;
+            }
+
+            if (settings == null)
+            {
+                Debug.LogError("PlayerMovement: Bitte im Inspector das PlayerMovementSettings-Asset eintragen.", this);
+                enabled = false;
+            }
+        }
+
+        private void Update()
+        {
+            Vector3 moveDirection = GetMoveDirection(input.MoveInput);
+            bool hasInput = moveDirection.sqrMagnitude > 0.0001f;
+
+            // Zielgeschwindigkeit: Laufen oder Rennen
+            float targetSpeed = input.IsSprintHeld ? settings.SprintSpeed : settings.WalkSpeed;
+            Vector3 targetVelocity = moveDirection * targetSpeed;
+
+            // Weich beschleunigen bzw. abbremsen, in der Luft schwächer
+            float rate = hasInput ? settings.Acceleration : settings.Deceleration;
+            if (!gravity.IsGrounded)
+            {
+                rate *= settings.AirControl;
+            }
+            horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, targetVelocity, rate * Time.deltaTime);
+
+            // Waagerechte und senkrechte Bewegung zusammen ausführen
+            Vector3 velocity = horizontalVelocity + Vector3.up * gravity.VerticalVelocity;
+            controller.Move(velocity * Time.deltaTime);
+
+            if (hasInput)
+            {
+                RotateTowards(moveDirection);
+            }
+        }
+
+        /// <summary>Wandelt die Eingabe in eine Richtung in der Welt um, bezogen auf die Blickrichtung der Kamera.</summary>
+        private Vector3 GetMoveDirection(Vector2 moveInput)
+        {
+            Vector3 forward = Vector3.forward;
+            Vector3 right = Vector3.right;
+
+            if (cameraTransform != null)
+            {
+                // Nur die waagerechte Blickrichtung zählt, sonst würde die Figur in den Boden laufen
+                forward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+                right = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
+            }
+
+            return Vector3.ClampMagnitude(forward * moveInput.y + right * moveInput.x, 1f);
+        }
+
+        /// <summary>Dreht die Figur gleichmäßig in die angegebene Richtung.</summary>
+        private void RotateTowards(Vector3 direction)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(direction, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation,
+                settings.TurnSpeed * Time.deltaTime);
+        }
+    }
+}
