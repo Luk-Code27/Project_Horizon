@@ -105,10 +105,11 @@ Regeln dazu:
 
 ## 5. Aktueller Stand und nächstes Ziel
 
-**Stand:** Leeres Unity-Projekt (URP-Vorlage) ist angelegt und mit GitHub verbunden. Außer den Vorlage-Inhalten gibt es noch keine eigenen Assets oder Skripte.
+**Stand (Dez 2026):** Erster Prototyp ist im Code fertig, die Einrichtung im Editor macht Luk.
+- Ordnerstruktur unter `Assets/_Project/` steht, die Vorlage-Inhalte sind entfernt.
+- Menü *Project Horizon > Testgelände erzeugen* baut die Szene `TestGround` (Skript `Scripts/Editor/TestGroundBuilder.cs`).
+- Spieler-Skripte in `Scripts/Player/`: `PlayerInputReader`, `PlayerMovement`, `PlayerGravity`, `PlayerJump`, Werte im Daten-Asset `ScriptableObjects/PlayerMovementSettings.asset`. Bewegung über den Character Controller.
+- Kamera: Cinemachine 3 (FreeLook Camera), dazu `Scripts/Utilities/CursorLock.cs`.
+- `InputSystem_Actions` liegt noch direkt unter `Assets/` und soll im Editor nach `_Project/Input` verschoben werden.
 
-**Nächstes Ziel: spielbarer Prototyp**
-1. Ordnerstruktur unter `Assets/_Project/` anlegen
-2. Kleines Testgelände (Boden, ein paar Hindernisse, Rampe, Stufen) in einer Szene `TestGround`
-3. Third-Person-Figur (vorerst eine Kapsel als Platzhalter) mit Laufen, Rennen und Springen über das neue Input System
-4. Kamera, die der Figur folgt und sich mit der Maus drehen lässt
+**Nächstes Ziel:** noch offen, wird mit Luk abgestimmt.
