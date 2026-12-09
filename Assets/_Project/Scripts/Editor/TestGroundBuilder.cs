@@ -1,47 +1,140 @@
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace ProjectHorizon.EditorTools
 {
     /// <summary>
-    /// Erzeugt per Menübefehl die Szene „TestGround“ mit Boden, Kisten, Rampe, Treppe,
-    /// Wand und einer Sprunglücke. Nur im Editor verfügbar (liegt in einem Ordner „Editor“).
+    /// Richtet per Menübefehl das komplette Testgelände ein: Input-Datei an ihren Platz, Szene „TestGround“
+    /// mit Boden und Hindernissen, Spielerfigur, Cinemachine-Kamera und Mauszeiger-Sperre.
+    /// Kann beliebig oft ausgeführt werden: Vorhandenes bleibt erhalten, nur Fehlendes wird ergänzt.
+    /// Nur im Editor verfügbar (liegt in einem Ordner „Editor“).
     /// Menü: Project Horizon > Testgelände erzeugen
     /// </summary>
     public static class TestGroundBuilder
     {
         private const string ScenePath = "Assets/_Project/Scenes/TestGround.unity";
         private const string MaterialFolder = "Assets/_Project/Materials";
+        private const string EnvironmentName = "Environment";
+        private const string InputActionsOldPath = "Assets/InputSystem_Actions.inputactions";
+        private const string InputActionsNewPath = "Assets/_Project/Input/InputSystem_Actions.inputactions";
 
         [MenuItem("Project Horizon/Testgelände erzeugen")]
         private static void BuildTestGround()
         {
-            // Vorhandene Szene nur nach Rückfrage überschreiben
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null &&
-                !EditorUtility.DisplayDialog("Testgelände erzeugen",
-                    "Die Szene TestGround gibt es schon. Soll sie neu erzeugt und überschrieben werden?",
-                    "Überschreiben", "Abbrechen"))
+            string inputActionsPath = MoveInputActions();
+
+            if (!OpenOrCreateScene())
             {
                 return;
+            }
+
+            if (SetupUtility.FindRootObject(EnvironmentName) == null)
+            {
+                BuildEnvironment();
+                Debug.Log($"{SetupUtility.LogPrefix} Boden und Hindernisse angelegt.");
+            }
+            else
+            {
+                Debug.Log($"{SetupUtility.LogPrefix} Environment vorhanden, bleibt unverändert.");
+            }
+
+            Transform cameraTarget = PlayerSetup.SetUp(inputActionsPath);
+            PlayerCameraSetup.SetUp(cameraTarget, inputActionsPath);
+
+            // Szene speichern und in die Build-Liste eintragen
+            Scene scene = SceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+            {
+                Debug.LogError($"{SetupUtility.LogPrefix} Szene konnte nicht unter {ScenePath} gespeichert werden.");
+                return;
+            }
+            AddSceneToBuildSettings();
+
+            Debug.Log($"{SetupUtility.LogPrefix} Fertig. Szene gespeichert unter {ScenePath}. Jetzt Play drücken.");
+        }
+
+        /// <summary>
+        /// Verschiebt InputSystem_Actions nach _Project/Input (über die AssetDatabase, Verweise bleiben erhalten).
+        /// Gibt den aktuellen Pfad zurück oder null, wenn die Datei nicht gefunden wurde.
+        /// </summary>
+        private static string MoveInputActions()
+        {
+            if (AssetDatabase.LoadMainAssetAtPath(InputActionsNewPath) != null)
+            {
+                return InputActionsNewPath;
+            }
+
+            if (AssetDatabase.LoadMainAssetAtPath(InputActionsOldPath) == null)
+            {
+                Debug.LogError($"{SetupUtility.LogPrefix} InputSystem_Actions weder unter {InputActionsOldPath} noch unter " +
+                               $"{InputActionsNewPath} gefunden. Bitte die Datei im Project-Fenster suchen und nach " +
+                               "Assets/_Project/Input ziehen, dann den Befehl erneut ausführen.");
+                return null;
+            }
+
+            string error = AssetDatabase.MoveAsset(InputActionsOldPath, InputActionsNewPath);
+            if (!string.IsNullOrEmpty(error))
+            {
+                Debug.LogError($"{SetupUtility.LogPrefix} InputSystem_Actions konnte nicht verschoben werden: {error}");
+                return InputActionsOldPath;
+            }
+
+            Debug.Log($"{SetupUtility.LogPrefix} InputSystem_Actions nach {InputActionsNewPath} verschoben.");
+            return InputActionsNewPath;
+        }
+
+        /// <summary>Öffnet die vorhandene Szene TestGround oder legt sie neu an.</summary>
+        private static bool OpenOrCreateScene()
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            if (activeScene.path == ScenePath)
+            {
+                return true;
             }
 
             // Ungespeicherte Änderungen in der offenen Szene nicht verlieren
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
             {
-                return;
+                Debug.LogWarning($"{SetupUtility.LogPrefix} Abgebrochen.");
+                return false;
+            }
+
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                return true;
             }
 
             // Neue Szene mit Hauptkamera und Sonnenlicht
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            return EditorSceneManager.SaveScene(scene, ScenePath);
+        }
 
+        private static void AddSceneToBuildSettings()
+        {
+            if (EditorBuildSettings.scenes.Any(buildScene => buildScene.path == ScenePath))
+            {
+                return;
+            }
+
+            EditorBuildSettings.scenes = EditorBuildSettings.scenes
+                .Append(new EditorBuildSettingsScene(ScenePath, true))
+                .ToArray();
+        }
+
+        /// <summary>Baut Boden, Kisten, Rampe, Treppe, Wand und Sprunglücke.</summary>
+        private static void BuildEnvironment()
+        {
             Material groundMaterial = GetOrCreateMaterial("M_Ground", new Color(0.36f, 0.45f, 0.33f));
             Material obstacleMaterial = GetOrCreateMaterial("M_Obstacle", new Color(0.78f, 0.62f, 0.42f));
             Material rampMaterial = GetOrCreateMaterial("M_Ramp", new Color(0.42f, 0.58f, 0.78f));
             Material wallMaterial = GetOrCreateMaterial("M_Wall", new Color(0.6f, 0.6f, 0.62f));
 
-            Transform environment = new GameObject("Environment").transform;
-
+            Transform environment = new GameObject(EnvironmentName).transform;
             // Boden: 50 × 50 m, Oberkante auf Höhe 0
             CreateBlock("Ground", environment, new Vector3(0f, -0.5f, 0f), new Vector3(50f, 1f, 50f), groundMaterial);
 
@@ -76,12 +169,6 @@ namespace ProjectHorizon.EditorTools
             // Zwei Plattformen mit 2 m Lücke für Sprünge mit Anlauf
             CreateBlock("Gap_Platform_A", environment, new Vector3(14f, 0.5f, -6f), new Vector3(4f, 1f, 4f), obstacleMaterial);
             CreateBlock("Gap_Platform_B", environment, new Vector3(14f, 0.5f, -12f), new Vector3(4f, 1f, 4f), obstacleMaterial);
-
-            // Szene speichern und als einzige Szene in die Build-Liste eintragen
-            EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-
-            Debug.Log($"Testgelände erzeugt und gespeichert unter {ScenePath}.");
         }
 
         /// <summary>Erzeugt einen Würfel mit Collider an der angegebenen Stelle.</summary>

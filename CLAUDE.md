@@ -40,7 +40,7 @@ Noch offen laut Konzept: Tag/Nacht-Zyklus, Stealth-Erkennung (Sichtkegel, Lärm,
 
 - **Engine:** Unity 6.3 LTS (Editor 6000.3.x) mit Universal Render Pipeline (URP)
 - **Sprache:** C#
-- **Eingabe:** Neues Input System (Paket `com.unity.inputsystem`, in den Player Settings ist nur das neue System aktiv). Die Aktionen liegen in `Assets/InputSystem_Actions.inputactions`.
+- **Eingabe:** Neues Input System (Paket `com.unity.inputsystem`, in den Player Settings ist nur das neue System aktiv). Die Aktionen liegen in `Assets/_Project/Input/InputSystem_Actions.inputactions` (der Menübefehl unten verschiebt sie dorthin, falls sie noch unter `Assets/` liegen).
 - **Versionskontrolle:** Git mit GitHub (`Luk-Code27/Project_Horizon`), Branch `main`
 - **Große Dateien:** Git LFS über `.gitattributes`. Kommt ein neuer Binär-Dateityp dazu (z. B. `.tga`, `.jpg`, `.exr`, `.ogg`, `.mp4`), wird er dort ergänzt, bevor die erste solche Datei committet wird.
 - **Nicht committen:** `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `Build/` (regelt die `.gitignore`)
@@ -107,9 +107,8 @@ Regeln dazu:
 
 **Stand (Dez 2026):** Erster Prototyp ist im Code fertig, die Einrichtung im Editor macht Luk.
 - Ordnerstruktur unter `Assets/_Project/` steht, die Vorlage-Inhalte sind entfernt.
-- Menü *Project Horizon > Testgelände erzeugen* baut die Szene `TestGround` (Skript `Scripts/Editor/TestGroundBuilder.cs`).
+- Menü *Project Horizon > Testgelände erzeugen* richtet alles ein: verschiebt die Input-Datei, baut die Szene `TestGround`, legt Player mit allen Komponenten, CameraTarget, Cinemachine-Kamera `PlayerCamera` und CursorLock an. Mehrfach ausführbar, ergänzt nur Fehlendes. Skripte in `Scripts/Editor/` (`TestGroundBuilder`, `PlayerSetup`, `PlayerCameraSetup`, `SetupUtility`).
 - Spieler-Skripte in `Scripts/Player/`: `PlayerInputReader`, `PlayerMovement`, `PlayerGravity`, `PlayerJump`, Werte im Daten-Asset `ScriptableObjects/PlayerMovementSettings.asset`. Bewegung über den Character Controller.
 - Kamera: Cinemachine 3 (FreeLook Camera), dazu `Scripts/Utilities/CursorLock.cs`.
-- `InputSystem_Actions` liegt noch direkt unter `Assets/` und soll im Editor nach `_Project/Input` verschoben werden.
 
 **Nächstes Ziel:** noch offen, wird mit Luk abgestimmt.
