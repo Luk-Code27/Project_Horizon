@@ -12,7 +12,7 @@ namespace ProjectHorizon.EditorTools
     {
         public const string CharacterPath = "Assets/_Project/Art/Characters/akai_e_espiritu.fbx";
         private const string CharacterFolder = "Assets/_Project/Art/Characters";
-        private const string MaterialPath = CharacterFolder + "/M_Akai.mat";
+        public const string MaterialPath = CharacterFolder + "/M_Akai.mat";
         private const string DiffusePath = CharacterFolder + "/akai_diffuse.png";
         private const string NormalPath = CharacterFolder + "/akai_normal.png";
         private const string UrpLitShader = "Universal Render Pipeline/Lit";

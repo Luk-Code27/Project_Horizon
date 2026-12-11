@@ -21,6 +21,20 @@ namespace ProjectHorizon.EditorTools
         public const string FallPath = AnimationFolder + "/Falling Idle.fbx";
         public const string LandPath = AnimationFolder + "/Falling To Landing.fbx";
 
+        // Kampf-Animationen aus dem Mixamo-Pack „Pro Sword and Shield“ (Clips heißen in den Dateien oft nur
+        // „mixamo.com“, deshalb über den Dateinamen zugeordnet). Nur Clips, die auf der Stelle bleiben.
+        public const string CombatFolder = AnimationFolder + "/Combat";
+        public const string Attack1Path = CombatFolder + "/sword and shield attack (4).fbx";
+        public const string Attack2Path = CombatFolder + "/sword and shield slash.fbx";
+        public const string Attack3Path = CombatFolder + "/sword and shield slash (3).fbx";
+        public const string BlockStartPath = CombatFolder + "/sword and shield block.fbx";
+        public const string BlockIdlePath = CombatFolder + "/sword and shield block idle.fbx";
+        public const string BlockEndPath = CombatFolder + "/sword and shield block (2).fbx";
+        public const string CombatIdlePath = CombatFolder + "/sword and shield idle.fbx";
+        public const string Hit1Path = CombatFolder + "/sword and shield impact (2).fbx";
+        public const string Hit2Path = CombatFolder + "/sword and shield impact (3).fbx";
+        public const string DefeatPath = CombatFolder + "/sword and shield death.fbx";
+
         /// <summary>Gewünschte Einstellungen für einen Clip.</summary>
         private struct ClipSpec
         {
@@ -46,6 +60,19 @@ namespace ProjectHorizon.EditorTools
             new ClipSpec { Path = FallPath, Name = "Fall", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             // Falling To Landing: Frame 0–7 ist noch Fallen, bei Frame 8 berühren die Füße den Boden
             new ClipSpec { Path = LandPath, Name = "Land", Loop = false, FirstFrame = 8, LastFrame = -1, BakeHeightIntoPose = true },
+
+            // Kampf: alles in die Pose übernommen, die Figur bleibt an ihrem Platz
+            new ClipSpec { Path = Attack1Path, Name = "Attack1", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = Attack2Path, Name = "Attack2", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = Attack3Path, Name = "Attack3", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = BlockStartPath, Name = "BlockStart", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = BlockIdlePath, Name = "BlockIdle", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = BlockEndPath, Name = "BlockEnd", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = CombatIdlePath, Name = "CombatIdle", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = Hit1Path, Name = "Hit1", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = Hit2Path, Name = "Hit2", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            // Umfallen nach hinten: die Bewegung des Körpers bleibt sichtbar, ohne Wunden oder Blut
+            new ClipSpec { Path = DefeatPath, Name = "Defeat", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
         };
 
         /// <param name="overwriteGenerated">true = auch Clips neu einstellen, die dieses Skript schon angelegt hat.</param>

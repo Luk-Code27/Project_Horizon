@@ -8,9 +8,10 @@ namespace ProjectHorizon.EditorTools
 {
     /// <summary>
     /// Erzeugt den Animator Controller „PlayerAnimator“: Stehen, Gehen und Rennen in einem Blend Tree,
-    /// dazu Absprung, Fallen und Landen.
+    /// dazu Absprung, Fallen und Landen sowie die Kampf-Zustände (siehe PlayerCombatAnimatorSetup).
     /// „Testgelände erzeugen“ legt ihn nur an, wenn er fehlt. „Animator neu bauen“ baut ihn komplett neu
-    /// (gleiche Datei, Verweise bleiben erhalten) und stellt auch die Animations-Importe neu ein.
+    /// (gleiche Datei, Verweise bleiben erhalten), dazu den Gegner-Animator, und stellt auch die
+    /// Animations-Importe neu ein.
     /// </summary>
     public static class AnimatorControllerSetup
     {
@@ -55,6 +56,8 @@ namespace ProjectHorizon.EditorTools
             {
                 Debug.Log($"{SetupUtility.LogPrefix} Animator Controller {ControllerPath} neu gebaut.");
             }
+
+            EnemyAnimatorSetup.Rebuild();
         }
 
         /// <summary>Gibt den vorhandenen Controller zurück oder legt ihn neu an.</summary>
@@ -79,8 +82,14 @@ namespace ProjectHorizon.EditorTools
         }
 
         /// <summary>Entfernt alle Zustände, Übergänge, Blend Trees und Parameter aus dem Controller.</summary>
-        private static void Clear(AnimatorController controller)
+        public static void Clear(AnimatorController controller)
         {
+            // Zusätzliche Ebenen (z. B. Oberkörper fürs Blocken) entfernen, sie werden neu angelegt
+            for (int i = controller.layers.Length - 1; i > 0; i--)
+            {
+                controller.RemoveLayer(i);
+            }
+
             AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
             foreach (ChildAnimatorState child in stateMachine.states)
             {
@@ -92,7 +101,8 @@ namespace ProjectHorizon.EditorTools
             }
 
             // Blend Trees sind Unter-Assets der Controller-Datei und bleiben sonst als Leichen liegen
-            foreach (BlendTree blendTree in AssetDatabase.LoadAllAssetsAtPath(ControllerPath).OfType<BlendTree>())
+            string path = AssetDatabase.GetAssetPath(controller);
+            foreach (BlendTree blendTree in AssetDatabase.LoadAllAssetsAtPath(path).OfType<BlendTree>())
             {
                 AssetDatabase.RemoveObjectFromAsset(blendTree);
                 Object.DestroyImmediate(blendTree, true);
@@ -184,12 +194,18 @@ namespace ProjectHorizon.EditorTools
             landFinished.hasExitTime = true;
             landFinished.exitTime = LandExitTime;
 
+            // Angriffe und Blocken (eigene Datei, damit dieses Skript übersichtlich bleibt)
+            if (!PlayerCombatAnimatorSetup.AddCombat(controller, stateMachine))
+            {
+                return false;
+            }
+
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
             return true;
         }
 
-        private static AnimatorState AddState(AnimatorStateMachine stateMachine, string name, Motion motion, Vector3 position)
+        public static AnimatorState AddState(AnimatorStateMachine stateMachine, string name, Motion motion, Vector3 position)
         {
             AnimatorState state = stateMachine.AddState(name, position);
             state.motion = motion;
@@ -197,7 +213,7 @@ namespace ProjectHorizon.EditorTools
         }
 
         /// <summary>Übergang ohne Wartezeit mit fester Überblenddauer in Sekunden.</summary>
-        private static AnimatorStateTransition AddTransition(AnimatorState from, AnimatorState to, float duration)
+        public static AnimatorStateTransition AddTransition(AnimatorState from, AnimatorState to, float duration)
         {
             AnimatorStateTransition transition = from.AddTransition(to);
             transition.hasExitTime = false;

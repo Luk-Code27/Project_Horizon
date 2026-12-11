@@ -1,0 +1,187 @@
+using System.Linq;
+using ProjectHorizon.Combat;
+using ProjectHorizon.UI;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ProjectHorizon.EditorTools
+{
+    /// <summary>
+    /// Legt den Testgegner „TestEnemy“ an: dieselbe Figur in anderer Farbe, mit Lebenspunkten, Trefferreaktion,
+    /// Umfallen und Wiederauftauchen sowie einem kleinen Lebensbalken über dem Kopf.
+    /// Ein vorhandener Testgegner bleibt, nur fehlende Komponenten werden ergänzt.
+    /// </summary>
+    public static class TestEnemySetup
+    {
+        public const string EnemyName = "TestEnemy";
+        private const string ModelName = "Model";
+        private const string HealthBarName = "HealthBar";
+        private const string EnemyMaterialName = "M_TestEnemy";
+
+        // 5 m vor dem Startpunkt des Spielers, mit Blick zu ihm
+        private static readonly Vector3 StartPosition = new Vector3(0f, 0f, 0f);
+        private static readonly Quaternion StartRotation = Quaternion.Euler(0f, 180f, 0f);
+
+        // Größe des Colliders passend zur Figur (etwa 1,8 m groß)
+        private const float ColliderHeight = 1.8f;
+        private const float ColliderRadius = 0.3f;
+
+        // Lebensbalken: 100 × 12 Einheiten, mal 0,008 = 80 cm breit, gut 2 m über dem Boden
+        private static readonly Vector2 HealthBarSize = new Vector2(100f, 12f);
+        private const float HealthBarScale = 0.008f;
+        private const float HealthBarHeight = 2.15f;
+
+        public static void SetUp(AnimatorController enemyAnimatorController)
+        {
+            GameObject enemy = SetupUtility.FindRootObject(EnemyName);
+            if (enemy == null)
+            {
+                enemy = new GameObject(EnemyName);
+                enemy.transform.SetPositionAndRotation(StartPosition, StartRotation);
+                Debug.Log($"{SetupUtility.LogPrefix} Testgegner angelegt.");
+            }
+            else
+            {
+                Debug.Log($"{SetupUtility.LogPrefix} Testgegner vorhanden, fehlende Teile werden ergänzt.");
+            }
+
+            if (enemy.GetComponent<CapsuleCollider>() == null)
+            {
+                CapsuleCollider capsule = enemy.AddComponent<CapsuleCollider>();
+                capsule.height = ColliderHeight;
+                capsule.radius = ColliderRadius;
+                capsule.center = new Vector3(0f, ColliderHeight * 0.5f, 0f);
+            }
+
+            Health health = SetupUtility.GetOrAddComponent<Health>(enemy);
+            Transform model = GetOrCreateModel(enemy, enemyAnimatorController);
+
+            // Trefferreaktion und Umfallen erst nach der Figur hinzufügen, sie brauchen ihren Animator
+            EnemyHitReaction hitReaction = SetupUtility.GetOrAddComponent<EnemyHitReaction>(enemy);
+            EnemyDefeat defeat = SetupUtility.GetOrAddComponent<EnemyDefeat>(enemy);
+            if (model != null)
+            {
+                Animator animator = model.GetComponent<Animator>();
+                SetupUtility.SetSerializedReference(hitReaction, "animator", animator);
+                SetupUtility.SetSerializedReference(defeat, "animator", animator);
+                SetupUtility.SetSerializedReference(defeat, "model", model);
+            }
+
+            if (enemy.transform.Find(HealthBarName) == null)
+            {
+                CreateHealthBar(enemy.transform, health);
+            }
+        }
+
+        private static Transform GetOrCreateModel(GameObject enemy, AnimatorController enemyAnimatorController)
+        {
+            Transform model = enemy.transform.Find(ModelName);
+            if (model == null)
+            {
+                GameObject characterAsset = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterMaterialSetup.CharacterPath);
+                if (characterAsset == null)
+                {
+                    Debug.LogError($"{SetupUtility.LogPrefix} Figur {CharacterMaterialSetup.CharacterPath} nicht gefunden, Testgegner ohne Figur.");
+                    return null;
+                }
+
+                GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(characterAsset);
+                instance.name = ModelName;
+                model = instance.transform;
+                model.SetParent(enemy.transform, false);
+                model.localPosition = Vector3.zero;
+                model.localRotation = Quaternion.identity;
+                ApplyEnemyMaterial(model);
+            }
+
+            Animator animator = SetupUtility.GetOrAddComponent<Animator>(model.gameObject);
+            animator.applyRootMotion = false;
+            if (animator.avatar == null)
+            {
+                animator.avatar = AssetDatabase.LoadAllAssetsAtPath(CharacterMaterialSetup.CharacterPath).OfType<Avatar>().FirstOrDefault();
+            }
+            if (enemyAnimatorController != null)
+            {
+                animator.runtimeAnimatorController = enemyAnimatorController;
+            }
+            else
+            {
+                Debug.LogError($"{SetupUtility.LogPrefix} Ohne EnemyAnimator bleibt der Testgegner unbewegt.", model);
+            }
+
+            return model;
+        }
+
+        /// <summary>Kopie des Figuren-Materials mit bläulicher Tönung, damit man Gegner und Spieler unterscheidet.</summary>
+        private static void ApplyEnemyMaterial(Transform model)
+        {
+            string path = $"{SetupUtility.MaterialFolder}/{EnemyMaterialName}.mat";
+            Material enemyMaterial = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (enemyMaterial == null)
+            {
+                Material source = AssetDatabase.LoadAssetAtPath<Material>(CharacterMaterialSetup.MaterialPath);
+                if (source == null)
+                {
+                    Debug.LogWarning($"{SetupUtility.LogPrefix} {CharacterMaterialSetup.MaterialPath} nicht gefunden, Testgegner behält sein Material.");
+                    return;
+                }
+
+                enemyMaterial = new Material(source);
+                if (enemyMaterial.HasProperty("_BaseColor"))
+                {
+                    enemyMaterial.SetColor("_BaseColor", new Color(0.55f, 0.65f, 1f));
+                }
+                AssetDatabase.CreateAsset(enemyMaterial, path);
+            }
+
+            foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+            {
+                renderer.sharedMaterials = Enumerable.Repeat(enemyMaterial, renderer.sharedMaterials.Length).ToArray();
+            }
+        }
+
+        /// <summary>World-Space-Canvas mit dunklem Hintergrund und roter Füllung.</summary>
+        private static void CreateHealthBar(Transform enemy, Health health)
+        {
+            GameObject bar = new GameObject(HealthBarName, typeof(RectTransform), typeof(Canvas));
+            bar.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            RectTransform barRect = bar.GetComponent<RectTransform>();
+            barRect.SetParent(enemy, false);
+            barRect.sizeDelta = HealthBarSize;
+            barRect.localPosition = new Vector3(0f, HealthBarHeight, 0f);
+            barRect.localScale = Vector3.one * HealthBarScale;
+
+            RectTransform background = CreateImage("Background", barRect, new Color(0f, 0f, 0f, 0.65f));
+            RectTransform fill = CreateImage("Fill", background, new Color(0.85f, 0.15f, 0.15f));
+            // Schmaler Rand, damit der Hintergrund als Rahmen sichtbar bleibt
+            fill.offsetMin = new Vector2(1.5f, 1.5f);
+            fill.offsetMax = new Vector2(-1.5f, -1.5f);
+
+            WorldHealthBar healthBar = bar.AddComponent<WorldHealthBar>();
+            SetupUtility.SetSerializedReference(healthBar, "health", health);
+            SetupUtility.SetSerializedReference(healthBar, "fill", fill);
+            SetupUtility.SetSerializedReference(healthBar, "content", background.gameObject);
+
+            Debug.Log($"{SetupUtility.LogPrefix} Lebensbalken über dem Testgegner angelegt.");
+        }
+
+        /// <summary>UI-Bild, das sein Eltern-Objekt ganz ausfüllt.</summary>
+        private static RectTransform CreateImage(string name, RectTransform parent, Color color)
+        {
+            GameObject imageObject = new GameObject(name, typeof(RectTransform), typeof(Image));
+            RectTransform rect = imageObject.GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            Image image = imageObject.GetComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return rect;
+        }
+    }
+}

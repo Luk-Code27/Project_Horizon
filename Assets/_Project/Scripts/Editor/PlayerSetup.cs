@@ -111,7 +111,7 @@ namespace ProjectHorizon.EditorTools
         {
             if (inputActionsPath == null)
             {
-                Debug.LogError($"{SetupUtility.LogPrefix} Ohne InputSystem_Actions können Move, Sprint und Jump " +
+                Debug.LogError($"{SetupUtility.LogPrefix} Ohne InputSystem_Actions können Move, Sprint, Jump, Attack und Block " +
                                "nicht eingetragen werden. Bitte im Inspector von Hand eintragen.", inputReader);
                 return;
             }
@@ -119,6 +119,8 @@ namespace ProjectHorizon.EditorTools
             SetupUtility.SetSerializedReference(inputReader, "moveAction", FindActionReference(inputActionsPath, "Move"));
             SetupUtility.SetSerializedReference(inputReader, "sprintAction", FindActionReference(inputActionsPath, "Sprint"));
             SetupUtility.SetSerializedReference(inputReader, "jumpAction", FindActionReference(inputActionsPath, "Jump"));
+            SetupUtility.SetSerializedReference(inputReader, "attackAction", FindActionReference(inputActionsPath, "Attack"));
+            SetupUtility.SetSerializedReference(inputReader, "blockAction", FindActionReference(inputActionsPath, "Block"));
         }
 
         private static void AssignSettings(PlayerGravity gravity, PlayerMovement movement, PlayerJump jump)

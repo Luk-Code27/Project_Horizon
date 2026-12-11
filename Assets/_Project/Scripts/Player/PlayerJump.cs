@@ -15,6 +15,7 @@ namespace ProjectHorizon.Player
 
         private PlayerInputReader input;
         private PlayerGravity gravity;
+        private PlayerActionState actionState;
         private float lastGroundedTime = float.NegativeInfinity;
         private float lastJumpPressedTime = float.NegativeInfinity;
 
@@ -22,6 +23,8 @@ namespace ProjectHorizon.Player
         {
             input = GetComponent<PlayerInputReader>();
             gravity = GetComponent<PlayerGravity>();
+            // Optional: ohne Kampf-Skripte wird nichts gesperrt
+            actionState = GetComponent<PlayerActionState>();
 
             if (settings == null)
             {
@@ -40,6 +43,13 @@ namespace ProjectHorizon.Player
             if (input.JumpPressedThisFrame)
             {
                 lastJumpPressedTime = Time.time;
+            }
+
+            // Während eines Angriffs kein Sprung, und der Tastendruck wird auch nicht für später gespeichert
+            if (actionState != null && !actionState.CanJump)
+            {
+                lastJumpPressedTime = float.NegativeInfinity;
+                return;
             }
 
             bool jumpBuffered = Time.time - lastJumpPressedTime <= settings.JumpBufferTime;

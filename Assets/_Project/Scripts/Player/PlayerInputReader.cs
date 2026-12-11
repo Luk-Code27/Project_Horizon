@@ -20,6 +20,12 @@ namespace ProjectHorizon.Player
         [Tooltip("Aktion für das Springen, hier „Player/Jump“ eintragen.")]
         [SerializeField] private InputActionReference jumpAction;
 
+        [Tooltip("Aktion für den Schwertangriff, hier „Player/Attack“ eintragen (linke Maustaste).")]
+        [SerializeField] private InputActionReference attackAction;
+
+        [Tooltip("Aktion für das Blocken, hier „Player/Block“ eintragen (rechte Maustaste).")]
+        [SerializeField] private InputActionReference blockAction;
+
         /// <summary>Bewegungseingabe (x = links/rechts, y = vor/zurück), Länge höchstens 1.</summary>
         public Vector2 MoveInput { get; private set; }
 
@@ -28,6 +34,12 @@ namespace ProjectHorizon.Player
 
         /// <summary>True nur in dem Frame, in dem die Sprung-Taste gedrückt wurde.</summary>
         public bool JumpPressedThisFrame { get; private set; }
+
+        /// <summary>True nur in dem Frame, in dem die Angriffs-Taste gedrückt wurde.</summary>
+        public bool AttackPressedThisFrame { get; private set; }
+
+        /// <summary>True, solange die Block-Taste gehalten wird.</summary>
+        public bool IsBlockHeld { get; private set; }
 
         private void OnEnable()
         {
@@ -42,6 +54,16 @@ namespace ProjectHorizon.Player
             moveAction.action.Enable();
             sprintAction.action.Enable();
             jumpAction.action.Enable();
+
+            // Angriff und Block sind optional: ohne sie läuft die Bewegung trotzdem
+            if (attackAction != null)
+            {
+                attackAction.action.Enable();
+            }
+            if (blockAction != null)
+            {
+                blockAction.action.Enable();
+            }
         }
 
         private void Update()
@@ -49,6 +71,8 @@ namespace ProjectHorizon.Player
             MoveInput = Vector2.ClampMagnitude(moveAction.action.ReadValue<Vector2>(), 1f);
             IsSprintHeld = sprintAction.action.IsPressed();
             JumpPressedThisFrame = jumpAction.action.WasPressedThisFrame();
+            AttackPressedThisFrame = attackAction != null && attackAction.action.WasPressedThisFrame();
+            IsBlockHeld = blockAction != null && blockAction.action.IsPressed();
         }
     }
 }

@@ -9,7 +9,8 @@ namespace ProjectHorizon.EditorTools
 {
     /// <summary>
     /// Richtet per Menübefehl das komplette Testgelände ein: Input-Datei an ihren Platz, Szene „TestGround“
-    /// mit Boden und Hindernissen, animierte Spielerfigur, Cinemachine-Kamera und Mauszeiger-Sperre.
+    /// mit Boden und Hindernissen, animierte Spielerfigur mit Platzhalter-Waffen, Cinemachine-Kamera,
+    /// Mauszeiger-Sperre und ein Testgegner.
     /// Kann beliebig oft ausgeführt werden: Vorhandenes bleibt erhalten, nur Fehlendes wird ergänzt.
     /// Nur im Editor verfügbar (liegt in einem Ordner „Editor“).
     /// Menü: Project Horizon > Testgelände erzeugen
@@ -17,7 +18,6 @@ namespace ProjectHorizon.EditorTools
     public static class TestGroundBuilder
     {
         private const string ScenePath = "Assets/_Project/Scenes/TestGround.unity";
-        private const string MaterialFolder = "Assets/_Project/Materials";
         private const string EnvironmentName = "Environment";
         private const string InputActionsOldPath = "Assets/InputSystem_Actions.inputactions";
         private const string InputActionsNewPath = "Assets/_Project/Input/InputSystem_Actions.inputactions";
@@ -31,6 +31,7 @@ namespace ProjectHorizon.EditorTools
             CharacterMaterialSetup.SetUp();
             AnimationImportSetup.SetUp(false);
             AnimatorController animatorController = AnimatorControllerSetup.GetOrCreate();
+            AnimatorController enemyAnimatorController = EnemyAnimatorSetup.GetOrCreate();
 
             if (!OpenOrCreateScene())
             {
@@ -49,6 +50,12 @@ namespace ProjectHorizon.EditorTools
 
             Transform cameraTarget = PlayerSetup.SetUp(inputActionsPath, animatorController);
             PlayerCameraSetup.SetUp(cameraTarget, inputActionsPath);
+
+            // Nahkampf: Kampf-Komponenten, Platzhalter-Waffen und Testgegner
+            GameObject player = cameraTarget.parent.gameObject;
+            PlayerCombatSetup.SetUp(player);
+            WeaponSetup.SetUp(player);
+            TestEnemySetup.SetUp(enemyAnimatorController);
 
             // Szene speichern und in die Build-Liste eintragen
             Scene scene = SceneManager.GetActiveScene();
@@ -135,10 +142,10 @@ namespace ProjectHorizon.EditorTools
         /// <summary>Baut Boden, Kisten, Rampe, Treppe, Wand und Sprunglücke.</summary>
         private static void BuildEnvironment()
         {
-            Material groundMaterial = GetOrCreateMaterial("M_Ground", new Color(0.36f, 0.45f, 0.33f));
-            Material obstacleMaterial = GetOrCreateMaterial("M_Obstacle", new Color(0.78f, 0.62f, 0.42f));
-            Material rampMaterial = GetOrCreateMaterial("M_Ramp", new Color(0.42f, 0.58f, 0.78f));
-            Material wallMaterial = GetOrCreateMaterial("M_Wall", new Color(0.6f, 0.6f, 0.62f));
+            Material groundMaterial = SetupUtility.GetOrCreateMaterial("M_Ground", new Color(0.36f, 0.45f, 0.33f));
+            Material obstacleMaterial = SetupUtility.GetOrCreateMaterial("M_Obstacle", new Color(0.78f, 0.62f, 0.42f));
+            Material rampMaterial = SetupUtility.GetOrCreateMaterial("M_Ramp", new Color(0.42f, 0.58f, 0.78f));
+            Material wallMaterial = SetupUtility.GetOrCreateMaterial("M_Wall", new Color(0.6f, 0.6f, 0.62f));
 
             Transform environment = new GameObject(EnvironmentName).transform;
             // Boden: 50 × 50 m, Oberkante auf Höhe 0
@@ -193,28 +200,6 @@ namespace ProjectHorizon.EditorTools
             block.transform.localScale = size;
             block.GetComponent<MeshRenderer>().sharedMaterial = material;
             block.isStatic = true;
-        }
-
-        /// <summary>Lädt ein Material aus dem Materials-Ordner oder legt es neu an (URP/Lit).</summary>
-        private static Material GetOrCreateMaterial(string name, Color color)
-        {
-            string path = $"{MaterialFolder}/{name}.mat";
-            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material != null)
-            {
-                return material;
-            }
-
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null)
-            {
-                Debug.LogWarning("Shader „Universal Render Pipeline/Lit“ nicht gefunden, nutze Standard-Shader.");
-                shader = Shader.Find("Standard");
-            }
-
-            material = new Material(shader) { color = color };
-            AssetDatabase.CreateAsset(material, path);
-            return material;
         }
     }
 }

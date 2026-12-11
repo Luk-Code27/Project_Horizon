@@ -18,6 +18,7 @@ namespace ProjectHorizon.Player
         private CharacterController controller;
         private PlayerInputReader input;
         private PlayerGravity gravity;
+        private PlayerActionState actionState;
         private Vector3 horizontalVelocity;
 
         private void Awake()
@@ -25,6 +26,8 @@ namespace ProjectHorizon.Player
             controller = GetComponent<CharacterController>();
             input = GetComponent<PlayerInputReader>();
             gravity = GetComponent<PlayerGravity>();
+            // Optional: ohne Kampf-Skripte läuft die Bewegung wie bisher
+            actionState = GetComponent<PlayerActionState>();
 
             if (cameraTransform == null && Camera.main != null)
             {
@@ -45,6 +48,11 @@ namespace ProjectHorizon.Player
 
             // Zielgeschwindigkeit: Laufen oder Rennen
             float targetSpeed = input.IsSprintHeld ? settings.SprintSpeed : settings.WalkSpeed;
+            if (actionState != null)
+            {
+                // Beim Angreifen und Blocken langsamer oder gar nicht
+                targetSpeed *= actionState.MoveSpeedMultiplier;
+            }
             Vector3 targetVelocity = moveDirection * targetSpeed;
 
             // Weich beschleunigen bzw. abbremsen, in der Luft schwächer
@@ -59,7 +67,8 @@ namespace ProjectHorizon.Player
             Vector3 velocity = horizontalVelocity + Vector3.up * gravity.VerticalVelocity;
             controller.Move(velocity * Time.deltaTime);
 
-            if (hasInput)
+            bool canRotate = actionState == null || actionState.CanRotate;
+            if (hasInput && canRotate)
             {
                 RotateTowards(moveDirection);
             }
