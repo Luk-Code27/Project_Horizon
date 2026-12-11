@@ -1,3 +1,4 @@
+using System.Linq;
 using ProjectHorizon.Player;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -7,7 +8,9 @@ namespace ProjectHorizon.EditorTools
 {
     /// <summary>
     /// Erzeugt den Animator Controller „PlayerAnimator“: Stehen, Gehen und Rennen in einem Blend Tree,
-    /// dazu Absprung, Fallen und Landen. Ein vorhandener Controller wird nicht verändert.
+    /// dazu Absprung, Fallen und Landen.
+    /// „Testgelände erzeugen“ legt ihn nur an, wenn er fehlt. „Animator neu bauen“ baut ihn komplett neu
+    /// (gleiche Datei, Verweise bleiben erhalten) und stellt auch die Animations-Importe neu ein.
     /// </summary>
     public static class AnimatorControllerSetup
     {
@@ -22,15 +25,88 @@ namespace ProjectHorizon.EditorTools
         // Ab dieser Fallgeschwindigkeit (m/s) gilt die Figur als fallend, damit kleine Stufen nicht reichen
         private const float FallThreshold = -4f;
 
+        // Überblendzeiten in Sekunden
+        private const float ToJumpDuration = 0.15f;
+        private const float JumpToFallDuration = 0.25f;
+        private const float ToFallDuration = 0.2f;
+        private const float ToLandDuration = 0.1f;
+        private const float LandToLocomotionDuration = 0.25f;
+
+        // Im Stand läuft die Landung bis zu diesem Anteil durch (0–1), beim Weiterlaufen wird sofort gewechselt
+        private const float LandExitTime = 0.5f;
+        private const float LandInterruptSpeed = 0.5f;
+
+        [MenuItem("Project Horizon/Animator neu bauen")]
+        private static void RebuildFromMenu()
+        {
+            AnimationImportSetup.SetUp(true);
+
+            AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            if (controller == null)
+            {
+                controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            }
+            else
+            {
+                Clear(controller);
+            }
+
+            if (Build(controller))
+            {
+                Debug.Log($"{SetupUtility.LogPrefix} Animator Controller {ControllerPath} neu gebaut.");
+            }
+        }
+
+        /// <summary>Gibt den vorhandenen Controller zurück oder legt ihn neu an.</summary>
         public static AnimatorController GetOrCreate()
         {
             AnimatorController existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
             if (existing != null)
             {
-                Debug.Log($"{SetupUtility.LogPrefix} {ControllerPath} vorhanden, bleibt unverändert.");
+                Debug.Log($"{SetupUtility.LogPrefix} {ControllerPath} vorhanden, bleibt unverändert " +
+                          "(zum Neubauen: Project Horizon > Animator neu bauen).");
                 return existing;
             }
 
+            AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            if (!Build(controller))
+            {
+                return null;
+            }
+
+            Debug.Log($"{SetupUtility.LogPrefix} Animator Controller {ControllerPath} erzeugt.");
+            return controller;
+        }
+
+        /// <summary>Entfernt alle Zustände, Übergänge, Blend Trees und Parameter aus dem Controller.</summary>
+        private static void Clear(AnimatorController controller)
+        {
+            AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
+            foreach (ChildAnimatorState child in stateMachine.states)
+            {
+                stateMachine.RemoveState(child.state);
+            }
+            foreach (AnimatorStateTransition transition in stateMachine.anyStateTransitions)
+            {
+                stateMachine.RemoveAnyStateTransition(transition);
+            }
+
+            // Blend Trees sind Unter-Assets der Controller-Datei und bleiben sonst als Leichen liegen
+            foreach (BlendTree blendTree in AssetDatabase.LoadAllAssetsAtPath(ControllerPath).OfType<BlendTree>())
+            {
+                AssetDatabase.RemoveObjectFromAsset(blendTree);
+                Object.DestroyImmediate(blendTree, true);
+            }
+
+            while (controller.parameters.Length > 0)
+            {
+                controller.RemoveParameter(0);
+            }
+        }
+
+        /// <summary>Baut Parameter, Zustände und Übergänge in einen leeren Controller.</summary>
+        private static bool Build(AnimatorController controller)
+        {
             AnimationClip idle = AnimationImportSetup.LoadClip(AnimationImportSetup.IdlePath);
             AnimationClip walk = AnimationImportSetup.LoadClip(AnimationImportSetup.WalkPath);
             AnimationClip run = AnimationImportSetup.LoadClip(AnimationImportSetup.RunPath);
@@ -39,8 +115,8 @@ namespace ProjectHorizon.EditorTools
             AnimationClip land = AnimationImportSetup.LoadClip(AnimationImportSetup.LandPath);
             if (idle == null || walk == null || run == null || jumpStart == null || fall == null || land == null)
             {
-                Debug.LogError($"{SetupUtility.LogPrefix} Animator Controller nicht erzeugt, weil Animationen fehlen (siehe Meldungen oben).");
-                return null;
+                Debug.LogError($"{SetupUtility.LogPrefix} Animator Controller nicht gebaut, weil Animationen fehlen (siehe Meldungen oben).");
+                return false;
             }
 
             // Schwellen des Blend Trees passend zu den Geschwindigkeiten aus den Bewegungswerten
@@ -48,7 +124,6 @@ namespace ProjectHorizon.EditorTools
             float walkSpeed = settings != null ? settings.WalkSpeed : 4f;
             float sprintSpeed = settings != null ? settings.SprintSpeed : 7.5f;
 
-            AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
             controller.AddParameter(SpeedParameter, AnimatorControllerParameterType.Float);
             controller.AddParameter(IsGroundedParameter, AnimatorControllerParameterType.Bool);
             controller.AddParameter(VerticalVelocityParameter, AnimatorControllerParameterType.Float);
@@ -80,43 +155,38 @@ namespace ProjectHorizon.EditorTools
             AnimatorState fallState = AddState(stateMachine, "Fall", fall, new Vector3(550f, 0f, 0f));
             AnimatorState landState = AddState(stateMachine, "Land", land, new Vector3(300f, 80f, 0f));
 
-            // Absprung: in der Luft und auf dem Weg nach oben (auch aus dem Fallen, z. B. Sprung kurz nach einer Kante)
-            AnimatorStateTransition toJump = AddTransition(locomotion, jumpStartState, 0.1f);
-            toJump.AddCondition(AnimatorConditionMode.IfNot, 0f, IsGroundedParameter);
-            toJump.AddCondition(AnimatorConditionMode.Greater, 0.1f, VerticalVelocityParameter);
+            // Absprung: in der Luft und auf dem Weg nach oben (aus jedem Zustand außer dem Absprung selbst)
+            foreach (AnimatorState from in new[] { locomotion, fallState, landState })
+            {
+                AnimatorStateTransition toJump = AddTransition(from, jumpStartState, ToJumpDuration);
+                toJump.AddCondition(AnimatorConditionMode.IfNot, 0f, IsGroundedParameter);
+                toJump.AddCondition(AnimatorConditionMode.Greater, 0.1f, VerticalVelocityParameter);
+            }
 
-            AnimatorStateTransition fallToJump = AddTransition(fallState, jumpStartState, 0.1f);
-            fallToJump.AddCondition(AnimatorConditionMode.Greater, 0.1f, VerticalVelocityParameter);
-
-            AnimatorStateTransition landToJump = AddTransition(landState, jumpStartState, 0.1f);
-            landToJump.AddCondition(AnimatorConditionMode.IfNot, 0f, IsGroundedParameter);
-            landToJump.AddCondition(AnimatorConditionMode.Greater, 0.1f, VerticalVelocityParameter);
+            // Vom Absprung ins Fallen, sobald der höchste Punkt erreicht ist (kein Warten auf das Clip-Ende)
+            AddTransition(jumpStartState, fallState, JumpToFallDuration)
+                .AddCondition(AnimatorConditionMode.Less, 0f, VerticalVelocityParameter);
 
             // Fallen: von einer Kante gelaufen
-            AnimatorStateTransition toFall = AddTransition(locomotion, fallState, 0.2f);
+            AnimatorStateTransition toFall = AddTransition(locomotion, fallState, ToFallDuration);
             toFall.AddCondition(AnimatorConditionMode.IfNot, 0f, IsGroundedParameter);
             toFall.AddCondition(AnimatorConditionMode.Less, FallThreshold, VerticalVelocityParameter);
 
-            // Nach dem Absprung ins Fallen übergehen
-            AnimatorStateTransition jumpToFall = AddTransition(jumpStartState, fallState, 0.15f);
-            jumpToFall.hasExitTime = true;
-            jumpToFall.exitTime = 0.9f;
-
             // Landen, sobald wieder Boden unter den Füßen ist (auch direkt aus dem Absprung, z. B. auf einer Kiste)
-            AddTransition(fallState, landState, 0.05f).AddCondition(AnimatorConditionMode.If, 0f, IsGroundedParameter);
-            AddTransition(jumpStartState, landState, 0.1f).AddCondition(AnimatorConditionMode.If, 0f, IsGroundedParameter);
+            AddTransition(fallState, landState, ToLandDuration).AddCondition(AnimatorConditionMode.If, 0f, IsGroundedParameter);
+            AddTransition(jumpStartState, landState, ToLandDuration).AddCondition(AnimatorConditionMode.If, 0f, IsGroundedParameter);
 
-            // Zurück zur Locomotion: nach der Landung, oder sofort, wenn der Spieler weiterläuft
-            AnimatorStateTransition landToLocomotion = AddTransition(landState, locomotion, 0.25f);
-            landToLocomotion.hasExitTime = true;
-            landToLocomotion.exitTime = 0.7f;
+            // Zurück zur Locomotion: sofort beim Weiterlaufen, im Stand nach der halben Landung
+            AddTransition(landState, locomotion, LandToLocomotionDuration)
+                .AddCondition(AnimatorConditionMode.Greater, LandInterruptSpeed, SpeedParameter);
 
-            AnimatorStateTransition landToMove = AddTransition(landState, locomotion, 0.2f);
-            landToMove.AddCondition(AnimatorConditionMode.Greater, 2f, SpeedParameter);
+            AnimatorStateTransition landFinished = AddTransition(landState, locomotion, LandToLocomotionDuration);
+            landFinished.hasExitTime = true;
+            landFinished.exitTime = LandExitTime;
 
+            EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
-            Debug.Log($"{SetupUtility.LogPrefix} Animator Controller {ControllerPath} erzeugt.");
-            return controller;
+            return true;
         }
 
         private static AnimatorState AddState(AnimatorStateMachine stateMachine, string name, Motion motion, Vector3 position)

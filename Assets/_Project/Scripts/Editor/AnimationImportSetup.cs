@@ -6,8 +6,9 @@ namespace ProjectHorizon.EditorTools
 {
     /// <summary>
     /// Stellt die Import-Einstellungen der Mixamo-Animationen ein: Clip-Name, Schleife, Zuschnitt und
-    /// wie die Bewegung des Körpers behandelt wird. Ändert eine Datei nur, solange ihre Clip-Einstellungen
-    /// noch unberührt sind, damit spätere Anpassungen im Inspector erhalten bleiben.
+    /// wie die Bewegung des Körpers behandelt wird. Normal wird eine Datei nur geändert, solange ihre
+    /// Clip-Einstellungen noch unberührt sind. „Animator neu bauen“ überschreibt auch die Clips, die dieses
+    /// Skript früher selbst angelegt hat (erkennbar am Clip-Namen).
     /// </summary>
     public static class AnimationImportSetup
     {
@@ -38,19 +39,21 @@ namespace ProjectHorizon.EditorTools
             new ClipSpec { Path = IdlePath, Name = "Idle", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             new ClipSpec { Path = WalkPath, Name = "Walk", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             new ClipSpec { Path = RunPath, Name = "Run", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
-            // Jumping: Frame 0–11 ist die Hocke, ab 12 drückt sich die Figur ab, Frame 23 ist der höchste Punkt.
+            // Jumping: Frame 0–14 ist die Hocke, bei Frame 15 hat die Hüfte wieder Stehhöhe und bewegt sich
+            // nach oben, Frame 23 ist der höchste Punkt. Start bei 15 vermeidet das Absacken aus dem Stand.
             // Die Höhe kommt aus dem Code, deshalb wird die Hüftbewegung hier nicht in die Pose übernommen.
-            new ClipSpec { Path = JumpStartPath, Name = "JumpStart", Loop = false, FirstFrame = 12, LastFrame = 23, BakeHeightIntoPose = false },
+            new ClipSpec { Path = JumpStartPath, Name = "JumpStart", Loop = false, FirstFrame = 15, LastFrame = 23, BakeHeightIntoPose = false },
             new ClipSpec { Path = FallPath, Name = "Fall", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             // Falling To Landing: Frame 0–7 ist noch Fallen, bei Frame 8 berühren die Füße den Boden
             new ClipSpec { Path = LandPath, Name = "Land", Loop = false, FirstFrame = 8, LastFrame = -1, BakeHeightIntoPose = true },
         };
 
-        public static void SetUp()
+        /// <param name="overwriteGenerated">true = auch Clips neu einstellen, die dieses Skript schon angelegt hat.</param>
+        public static void SetUp(bool overwriteGenerated)
         {
             foreach (ClipSpec spec in Specs)
             {
-                ApplySpec(spec);
+                ApplySpec(spec, overwriteGenerated);
             }
         }
 
@@ -69,7 +72,7 @@ namespace ProjectHorizon.EditorTools
             return clip;
         }
 
-        private static void ApplySpec(ClipSpec spec)
+        private static void ApplySpec(ClipSpec spec, bool overwriteGenerated)
         {
             ModelImporter importer = AssetImporter.GetAtPath(spec.Path) as ModelImporter;
             if (importer == null)
@@ -84,7 +87,9 @@ namespace ProjectHorizon.EditorTools
                                  "Bitte im Inspector unter Rig auf Humanoid stellen und den Avatar der Figur wählen.");
             }
 
-            if (importer.clipAnimations.Length > 0)
+            ModelImporterClipAnimation[] current = importer.clipAnimations;
+            bool isGenerated = current.Length == 1 && current[0].name == spec.Name;
+            if (current.Length > 0 && !(overwriteGenerated && isGenerated))
             {
                 Debug.Log($"{SetupUtility.LogPrefix} {spec.Path}: Clip-Einstellungen schon angepasst, bleiben unverändert.");
                 return;

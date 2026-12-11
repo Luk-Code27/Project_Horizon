@@ -13,7 +13,7 @@ namespace ProjectHorizon.EditorTools
     public static class PlayerModelSetup
     {
         private const string ModelName = "Model";
-        private const string CharacterPath = "Assets/_Project/Art/Characters/akai_e_espiritu.fbx";
+        private const string CharacterPath = CharacterMaterialSetup.CharacterPath;
 
         public static void SetUp(GameObject player, AnimatorController animatorController)
         {
@@ -32,6 +32,8 @@ namespace ProjectHorizon.EditorTools
             {
                 Debug.Log($"{SetupUtility.LogPrefix} Figur „{ModelName}“ vorhanden, Animator wird geprüft.");
             }
+
+            PlaceOnGround(player, model);
 
             Animator animator = SetupUtility.GetOrAddComponent<Animator>(model.gameObject);
             animator.applyRootMotion = false;
@@ -56,6 +58,19 @@ namespace ProjectHorizon.EditorTools
 
             PlayerAnimationSync animationSync = SetupUtility.GetOrAddComponent<PlayerAnimationSync>(player);
             SetupUtility.SetSerializedReference(animationSync, "animator", animator);
+        }
+
+        /// <summary>
+        /// Setzt die Füße der Figur auf den Boden: Unterkante des Character Controllers minus Skin Width,
+        /// denn um die Skin Width schwebt der Controller über dem Boden.
+        /// </summary>
+        private static void PlaceOnGround(GameObject player, Transform model)
+        {
+            CharacterController controller = player.GetComponent<CharacterController>();
+            float feetHeight = controller != null
+                ? controller.center.y - controller.height * 0.5f - controller.skinWidth
+                : -1f;
+            model.localPosition = new Vector3(0f, feetHeight, 0f);
         }
 
         /// <summary>Entfernt das Aussehen der Kapsel. Der Character Controller und alle Skripte bleiben.</summary>
@@ -86,11 +101,6 @@ namespace ProjectHorizon.EditorTools
             GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(characterAsset);
             model.name = ModelName;
             model.transform.SetParent(player.transform, false);
-
-            // Füße an die Unterkante des Character Controllers setzen
-            CharacterController controller = player.GetComponent<CharacterController>();
-            float feetHeight = controller != null ? controller.center.y - controller.height * 0.5f : -1f;
-            model.transform.localPosition = new Vector3(0f, feetHeight, 0f);
             model.transform.localRotation = Quaternion.identity;
 
             Debug.Log($"{SetupUtility.LogPrefix} Figur als „{ModelName}“ unter dem Player angelegt.");

@@ -27,8 +27,9 @@ namespace ProjectHorizon.EditorTools
         {
             string inputActionsPath = MoveInputActions();
 
-            // Animationen vorbereiten, bevor die Szene geöffnet wird (das Neu-Importieren kann kurz dauern)
-            AnimationImportSetup.SetUp();
+            // Material der Figur und Animationen vorbereiten, bevor die Szene geöffnet wird (das Neu-Importieren kann kurz dauern)
+            CharacterMaterialSetup.SetUp();
+            AnimationImportSetup.SetUp(false);
             AnimatorController animatorController = AnimatorControllerSetup.GetOrCreate();
 
             if (!OpenOrCreateScene())
