@@ -107,8 +107,9 @@ Regeln dazu:
 
 **Stand (Dez 2026):** Erster Prototyp ist im Code fertig, die Einrichtung im Editor macht Luk.
 - Ordnerstruktur unter `Assets/_Project/` steht, die Vorlage-Inhalte sind entfernt.
-- Menü *Project Horizon > Testgelände erzeugen* richtet alles ein: verschiebt die Input-Datei, baut die Szene `TestGround`, legt Player mit allen Komponenten, CameraTarget, Cinemachine-Kamera `PlayerCamera` und CursorLock an. Mehrfach ausführbar, ergänzt nur Fehlendes. Skripte in `Scripts/Editor/` (`TestGroundBuilder`, `PlayerSetup`, `PlayerCameraSetup`, `SetupUtility`).
+- Menü *Project Horizon > Testgelände erzeugen* richtet alles ein: verschiebt die Input-Datei, baut die Szene `TestGround`, legt Player mit allen Komponenten, CameraTarget, Cinemachine-Kamera `PlayerCamera` und CursorLock an. Außerdem richtet er die Animations-Importe ein, erzeugt den Animator Controller und hängt die Figur als `Model` unter den Player (Kapsel unsichtbar). Mehrfach ausführbar, ergänzt nur Fehlendes. Skripte in `Scripts/Editor/` (`TestGroundBuilder`, `PlayerSetup`, `PlayerModelSetup`, `PlayerCameraSetup`, `AnimationImportSetup`, `AnimatorControllerSetup`, `SetupUtility`).
 - Spieler-Skripte in `Scripts/Player/`: `PlayerInputReader`, `PlayerMovement`, `PlayerGravity`, `PlayerJump`, Werte im Daten-Asset `ScriptableObjects/PlayerMovementSettings.asset`. Bewegung über den Character Controller.
+- Figur: Mixamo `Art/Characters/akai_e_espiritu.fbx` (Humanoid). Animationen in `Art/Animations`: Idle, Walking, Running, Jumping (nur Frame 12–23 als JumpStart), Falling Idle, Falling To Landing (ab Frame 8 als Land). Animator Controller `Art/Animations/PlayerAnimator.controller` mit Blend Tree auf `Speed` plus JumpStart/Fall/Land, Parameter kommen aus `PlayerAnimationSync`. Kein Root Motion, die Bewegung kommt aus dem Code.
 - Kamera: Cinemachine 3 (FreeLook Camera), dazu `Scripts/Utilities/CursorLock.cs`.
 
 **Nächstes Ziel:** noch offen, wird mit Luk abgestimmt.

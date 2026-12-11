@@ -1,6 +1,7 @@
 using System.Linq;
 using ProjectHorizon.Player;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -21,7 +22,7 @@ namespace ProjectHorizon.EditorTools
         /// <summary>
         /// Richtet den Player ein und gibt das CameraTarget zurück (für die Kamera).
         /// </summary>
-        public static Transform SetUp(string inputActionsPath)
+        public static Transform SetUp(string inputActionsPath, AnimatorController animatorController)
         {
             GameObject player = SetupUtility.FindRootObject(PlayerName);
             if (player == null)
@@ -53,6 +54,7 @@ namespace ProjectHorizon.EditorTools
 
             AssignInputActions(inputReader, inputActionsPath);
             AssignSettings(gravity, movement, jump);
+            PlayerModelSetup.SetUp(player, animatorController);
 
             return GetOrCreateCameraTarget(player.transform);
         }

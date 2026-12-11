@@ -1,5 +1,6 @@
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -8,7 +9,7 @@ namespace ProjectHorizon.EditorTools
 {
     /// <summary>
     /// Richtet per Menübefehl das komplette Testgelände ein: Input-Datei an ihren Platz, Szene „TestGround“
-    /// mit Boden und Hindernissen, Spielerfigur, Cinemachine-Kamera und Mauszeiger-Sperre.
+    /// mit Boden und Hindernissen, animierte Spielerfigur, Cinemachine-Kamera und Mauszeiger-Sperre.
     /// Kann beliebig oft ausgeführt werden: Vorhandenes bleibt erhalten, nur Fehlendes wird ergänzt.
     /// Nur im Editor verfügbar (liegt in einem Ordner „Editor“).
     /// Menü: Project Horizon > Testgelände erzeugen
@@ -26,6 +27,10 @@ namespace ProjectHorizon.EditorTools
         {
             string inputActionsPath = MoveInputActions();
 
+            // Animationen vorbereiten, bevor die Szene geöffnet wird (das Neu-Importieren kann kurz dauern)
+            AnimationImportSetup.SetUp();
+            AnimatorController animatorController = AnimatorControllerSetup.GetOrCreate();
+
             if (!OpenOrCreateScene())
             {
                 return;
@@ -41,7 +46,7 @@ namespace ProjectHorizon.EditorTools
                 Debug.Log($"{SetupUtility.LogPrefix} Environment vorhanden, bleibt unverändert.");
             }
 
-            Transform cameraTarget = PlayerSetup.SetUp(inputActionsPath);
+            Transform cameraTarget = PlayerSetup.SetUp(inputActionsPath, animatorController);
             PlayerCameraSetup.SetUp(cameraTarget, inputActionsPath);
 
             // Szene speichern und in die Build-Liste eintragen

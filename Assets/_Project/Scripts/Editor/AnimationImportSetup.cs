@@ -1,0 +1,126 @@
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace ProjectHorizon.EditorTools
+{
+    /// <summary>
+    /// Stellt die Import-Einstellungen der Mixamo-Animationen ein: Clip-Name, Schleife, Zuschnitt und
+    /// wie die Bewegung des Körpers behandelt wird. Ändert eine Datei nur, solange ihre Clip-Einstellungen
+    /// noch unberührt sind, damit spätere Anpassungen im Inspector erhalten bleiben.
+    /// </summary>
+    public static class AnimationImportSetup
+    {
+        public const string AnimationFolder = "Assets/_Project/Art/Animations";
+
+        public const string IdlePath = AnimationFolder + "/Idle.fbx";
+        public const string WalkPath = AnimationFolder + "/Walking.fbx";
+        public const string RunPath = AnimationFolder + "/Running.fbx";
+        public const string JumpStartPath = AnimationFolder + "/Jumping.fbx";
+        public const string FallPath = AnimationFolder + "/Falling Idle.fbx";
+        public const string LandPath = AnimationFolder + "/Falling To Landing.fbx";
+
+        /// <summary>Gewünschte Einstellungen für einen Clip.</summary>
+        private struct ClipSpec
+        {
+            public string Path;
+            public string Name;
+            public bool Loop;
+            // Zuschnitt in Frames (30 pro Sekunde), -1 = ganzer Clip
+            public int FirstFrame;
+            public int LastFrame;
+            // true = Höhenbewegung der Hüfte bleibt sichtbar in der Pose, false = sie wird verworfen
+            public bool BakeHeightIntoPose;
+        }
+
+        private static readonly ClipSpec[] Specs =
+        {
+            new ClipSpec { Path = IdlePath, Name = "Idle", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = WalkPath, Name = "Walk", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = RunPath, Name = "Run", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            // Jumping: Frame 0–11 ist die Hocke, ab 12 drückt sich die Figur ab, Frame 23 ist der höchste Punkt.
+            // Die Höhe kommt aus dem Code, deshalb wird die Hüftbewegung hier nicht in die Pose übernommen.
+            new ClipSpec { Path = JumpStartPath, Name = "JumpStart", Loop = false, FirstFrame = 12, LastFrame = 23, BakeHeightIntoPose = false },
+            new ClipSpec { Path = FallPath, Name = "Fall", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            // Falling To Landing: Frame 0–7 ist noch Fallen, bei Frame 8 berühren die Füße den Boden
+            new ClipSpec { Path = LandPath, Name = "Land", Loop = false, FirstFrame = 8, LastFrame = -1, BakeHeightIntoPose = true },
+        };
+
+        public static void SetUp()
+        {
+            foreach (ClipSpec spec in Specs)
+            {
+                ApplySpec(spec);
+            }
+        }
+
+        /// <summary>Lädt den (ersten) Animationsclip aus einer FBX-Datei.</summary>
+        public static AnimationClip LoadClip(string path)
+        {
+            AnimationClip clip = AssetDatabase.LoadAllAssetsAtPath(path)
+                .OfType<AnimationClip>()
+                .FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+
+            if (clip == null)
+            {
+                Debug.LogError($"{SetupUtility.LogPrefix} Keine Animation in {path} gefunden.");
+            }
+
+            return clip;
+        }
+
+        private static void ApplySpec(ClipSpec spec)
+        {
+            ModelImporter importer = AssetImporter.GetAtPath(spec.Path) as ModelImporter;
+            if (importer == null)
+            {
+                Debug.LogError($"{SetupUtility.LogPrefix} {spec.Path} nicht gefunden. Liegt die Datei unter diesem Namen in {AnimationFolder}?");
+                return;
+            }
+
+            if (importer.animationType != ModelImporterAnimationType.Human)
+            {
+                Debug.LogWarning($"{SetupUtility.LogPrefix} {spec.Path} steht nicht auf Rig > Humanoid. " +
+                                 "Bitte im Inspector unter Rig auf Humanoid stellen und den Avatar der Figur wählen.");
+            }
+
+            if (importer.clipAnimations.Length > 0)
+            {
+                Debug.Log($"{SetupUtility.LogPrefix} {spec.Path}: Clip-Einstellungen schon angepasst, bleiben unverändert.");
+                return;
+            }
+
+            ModelImporterClipAnimation[] defaults = importer.defaultClipAnimations;
+            if (defaults.Length == 0)
+            {
+                Debug.LogError($"{SetupUtility.LogPrefix} {spec.Path} enthält keine Animation.");
+                return;
+            }
+
+            ModelImporterClipAnimation clip = defaults[0];
+            clip.name = spec.Name;
+            clip.loopTime = spec.Loop;
+            if (spec.FirstFrame >= 0)
+            {
+                clip.firstFrame = spec.FirstFrame;
+            }
+            if (spec.LastFrame >= 0)
+            {
+                clip.lastFrame = spec.LastFrame;
+            }
+
+            // Drehung und waagerechte Bewegung immer in die Pose übernehmen: die Figur bleibt an ihrem Platz,
+            // die eigentliche Bewegung kommt aus den Spieler-Skripten (kein Root Motion)
+            clip.lockRootRotation = true;
+            clip.keepOriginalOrientation = true;
+            clip.lockRootPositionXZ = true;
+            clip.keepOriginalPositionXZ = true;
+            clip.lockRootHeightY = spec.BakeHeightIntoPose;
+            clip.keepOriginalPositionY = spec.BakeHeightIntoPose;
+
+            importer.clipAnimations = new[] { clip };
+            importer.SaveAndReimport();
+            Debug.Log($"{SetupUtility.LogPrefix} {spec.Path}: Clip „{spec.Name}“ eingerichtet.");
+        }
+    }
+}
