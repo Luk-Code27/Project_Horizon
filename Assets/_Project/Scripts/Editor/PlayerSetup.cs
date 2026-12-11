@@ -17,6 +17,12 @@ namespace ProjectHorizon.EditorTools
         public const string CameraTargetName = "CameraTarget";
         private const string SettingsPath = "Assets/_Project/ScriptableObjects/PlayerMovementSettings.asset";
         private static readonly Vector3 StartPosition = new Vector3(0f, 1f, -5f);
+        // Unity-Standardwerte des Character Controllers und die Werte passend zur Mixamo-Figur
+        private const float DefaultControllerHeight = 2f;
+        private const float DefaultControllerRadius = 0.5f;
+        private const float ModelControllerHeight = 1.8f;
+        private const float ModelControllerRadius = 0.3f;
+        private const float ModelControllerSkinWidth = 0.03f;
         private static readonly Vector3 CameraTargetOffset = new Vector3(0f, 0.6f, 0f);
 
         /// <summary>
@@ -46,7 +52,9 @@ namespace ProjectHorizon.EditorTools
                 Object.DestroyImmediate(capsuleCollider);
             }
 
-            SetupUtility.GetOrAddComponent<CharacterController>(player);
+            CharacterController controller = SetupUtility.GetOrAddComponent<CharacterController>(player);
+            FitControllerToModel(controller);
+            SetupUtility.GetOrAddComponent<PlayerStepOffset>(player);
             PlayerInputReader inputReader = SetupUtility.GetOrAddComponent<PlayerInputReader>(player);
             PlayerGravity gravity = SetupUtility.GetOrAddComponent<PlayerGravity>(player);
             PlayerMovement movement = SetupUtility.GetOrAddComponent<PlayerMovement>(player);
@@ -57,6 +65,29 @@ namespace ProjectHorizon.EditorTools
             PlayerModelSetup.SetUp(player, animatorController);
 
             return GetOrCreateCameraTarget(player.transform);
+        }
+
+        /// <summary>
+        /// Passt die Kapsel an die Figur an (etwa 1,8 m groß, schmale Schultern), aber nur solange der
+        /// Character Controller noch auf Unitys Standardwerten steht. Eigene Werte bleiben unangetastet.
+        /// Die Unterkante bleibt dabei an derselben Stelle, die Figur wird danach passend dazu gesetzt.
+        /// </summary>
+        private static void FitControllerToModel(CharacterController controller)
+        {
+            bool hasDefaultSize = Mathf.Approximately(controller.height, DefaultControllerHeight) &&
+                                  Mathf.Approximately(controller.radius, DefaultControllerRadius);
+            if (!hasDefaultSize)
+            {
+                return;
+            }
+
+            float bottom = controller.center.y - controller.height * 0.5f;
+            controller.height = ModelControllerHeight;
+            controller.radius = ModelControllerRadius;
+            controller.skinWidth = ModelControllerSkinWidth;
+            controller.center = new Vector3(0f, bottom + ModelControllerHeight * 0.5f, 0f);
+            Debug.Log($"{SetupUtility.LogPrefix} Character Controller an die Figur angepasst " +
+                      $"(Höhe {ModelControllerHeight} m, Radius {ModelControllerRadius} m, Skin Width {ModelControllerSkinWidth} m).");
         }
 
         /// <summary>Sucht die InputActionReference zu einer Aktion in der Action Map „Player“.</summary>
