@@ -29,6 +29,9 @@ namespace ProjectHorizon.Combat
         [Tooltip("Animator der sichtbaren Figur. Leer lassen, dann wird er in den Kind-Objekten gesucht.")]
         [SerializeField] private Animator animator;
 
+        [Tooltip("Zur Fehlersuche: schreibt Start und Ende jedes Angriffs in die Console.")]
+        [SerializeField] private bool logDebug = true;
+
         private PlayerInputReader input;
         private PlayerGravity gravity;
         private PlayerActionState actionState;
@@ -79,7 +82,47 @@ namespace ProjectHorizon.Combat
                 return;
             }
 
+            if (!HasAllHelpers())
+            {
+                enabled = false;
+                return;
+            }
+
             CacheClipLengths();
+        }
+
+        /// <summary>
+        /// Prüft, ob die Hilfs-Komponenten am Player hängen. [RequireComponent] ergänzt sie nur beim Hinzufügen
+        /// von PlayerMeleeAttack, nicht bei einem schon vorhandenen PlayerMeleeAttack aus einer älteren Version.
+        /// </summary>
+        private bool HasAllHelpers()
+        {
+            string missing = "";
+            if (attackInput == null)
+            {
+                missing += " PlayerAttackInput";
+            }
+            if (hitDetector == null)
+            {
+                missing += " MeleeHitDetector";
+            }
+            if (lunge == null)
+            {
+                missing += " PlayerAttackLunge";
+            }
+            if (movement == null)
+            {
+                missing += " PlayerMovement";
+            }
+
+            if (missing.Length == 0)
+            {
+                return true;
+            }
+
+            Debug.LogError($"PlayerMeleeAttack: Am Player fehlen Komponenten:{missing}. Bitte Play Mode beenden, warten, " +
+                           "bis Unity fertig kompiliert hat, und Project Horizon > Testgelände erzeugen ausführen.", this);
+            return false;
         }
 
         /// <summary>Merkt sich die Länge der Angriffs-Clips, um den Fortschritt eines Schlags zu berechnen.</summary>
@@ -195,16 +238,22 @@ namespace ProjectHorizon.Combat
 
         private void TryStartFromIdle()
         {
-            if (!gravity.IsGrounded || actionState.IsBlocking)
+            // Input Buffer: ein Klick kurz vorher (z. B. vor der Landung) zählt noch
+            if (!attackInput.TryGetRequest(Time.time - settings.InputBufferTime, out AttackRequest request))
             {
                 return;
             }
 
-            // Input Buffer: ein Klick kurz vorher (z. B. vor der Landung) zählt noch
-            if (attackInput.TryGetRequest(Time.time - settings.InputBufferTime, out AttackRequest request))
+            if (!gravity.IsGrounded || actionState.IsBlocking)
             {
-                StartAttack(request, true);
+                if (logDebug)
+                {
+                    Debug.Log($"[Kampf] {request} wartet: " + (actionState.IsBlocking ? "Spieler blockt." : "Figur ist nicht am Boden."), this);
+                }
+                return;
             }
+
+            StartAttack(request, true);
         }
 
         /// <summary>Ob die Anforderung als nächster Schlag an den laufenden Angriff angehängt werden darf.</summary>
@@ -273,10 +322,20 @@ namespace ProjectHorizon.Combat
             actionState.SetAttacking(true, settings.AttackMoveSpeedMultiplier, settings.AttackDeceleration);
             animator.SetFloat(AttackSpeedHash, speed);
             animator.CrossFadeInFixedTime(stateName, crossFade, 0);
+
+            if (logDebug)
+            {
+                Debug.Log($"[Kampf] Angriff gestartet: {stateName} ({request}, Schlag {comboCount} der Kombo, Tempo {speed}).", this);
+            }
         }
 
         private void EndAttack()
         {
+            if (logDebug)
+            {
+                Debug.Log("[Kampf] Angriff beendet, zurück zur Locomotion.", this);
+            }
+
             currentAttack = NoAttackId;
             actionState.SetAttacking(false, 1f, 0f);
             animator.CrossFadeInFixedTime(LocomotionStateName, settings.CrossFadeOut, 0);

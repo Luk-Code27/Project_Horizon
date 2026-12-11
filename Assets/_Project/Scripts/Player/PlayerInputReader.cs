@@ -61,7 +61,12 @@ namespace ProjectHorizon.Player
             sprintAction.action.Enable();
             jumpAction.action.Enable();
 
-            // Angriff und Block sind optional: ohne sie läuft die Bewegung trotzdem
+            // Angriff und Block sind optional: ohne sie läuft die Bewegung trotzdem, aber es gibt einen Hinweis
+            if (attackAction == null || blockAction == null)
+            {
+                Debug.LogWarning("PlayerInputReader: Attack oder Block ist nicht eingetragen, Angreifen bzw. Blocken geht nicht. " +
+                                 "Bitte Project Horizon > Testgelände erzeugen ausführen.", this);
+            }
             if (attackAction != null)
             {
                 attackAction.action.Enable();

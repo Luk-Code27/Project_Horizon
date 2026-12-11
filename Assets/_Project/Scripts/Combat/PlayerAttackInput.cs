@@ -15,6 +15,9 @@ namespace ProjectHorizon.Combat
         [Tooltip("Daten-Asset mit den Kampfwerten (PlayerCombatSettings).")]
         [SerializeField] private PlayerCombatSettings settings;
 
+        [Tooltip("Zur Fehlersuche: schreibt Drücken, Loslassen und erkannte Angriffe in die Console.")]
+        [SerializeField] private bool logDebug = true;
+
         private PlayerInputReader input;
         private bool isPressActive;
         private float pressStartTime;
@@ -38,6 +41,12 @@ namespace ProjectHorizon.Combat
             {
                 isPressActive = true;
                 pressStartTime = Time.time;
+                Log("Angriffs-Taste gedrückt.");
+            }
+
+            if (input.AttackReleasedThisFrame)
+            {
+                Log($"Angriffs-Taste losgelassen nach {Time.time - pressStartTime:0.00} s.");
             }
 
             if (!isPressActive)
@@ -62,6 +71,15 @@ namespace ProjectHorizon.Combat
             isPressActive = false;
             pendingRequest = request;
             pendingTime = Time.time;
+            Log(request == AttackRequest.Heavy ? "Schwerer Angriff angefordert (Taste gehalten)." : "Leichter Schlag angefordert (Klick).");
+        }
+
+        private void Log(string message)
+        {
+            if (logDebug)
+            {
+                Debug.Log($"[Kampf] {message}", this);
+            }
         }
 
         /// <summary>
