@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ProjectHorizon.EditorTools
 {
     /// <summary>
-    /// Ergänzt den PlayerAnimator um den Kampf: drei Angriffs-Zustände in der Grund-Ebene (die Kombo steuert
+    /// Ergänzt den PlayerAnimator um den Kampf: drei leichte und ein schwerer Angriff in der Grund-Ebene (die Kombo steuert
     /// PlayerMeleeAttack per Code) und eine Oberkörper-Ebene fürs Blocken, damit die Beine weiterlaufen.
     /// Wird von AnimatorControllerSetup beim Bauen des Controllers aufgerufen.
     /// </summary>
@@ -27,10 +27,11 @@ namespace ProjectHorizon.EditorTools
             AnimationClip attack1 = AnimationImportSetup.LoadClip(AnimationImportSetup.Attack1Path);
             AnimationClip attack2 = AnimationImportSetup.LoadClip(AnimationImportSetup.Attack2Path);
             AnimationClip attack3 = AnimationImportSetup.LoadClip(AnimationImportSetup.Attack3Path);
+            AnimationClip heavyAttack = AnimationImportSetup.LoadClip(AnimationImportSetup.HeavyAttackPath);
             AnimationClip blockStart = AnimationImportSetup.LoadClip(AnimationImportSetup.BlockStartPath);
             AnimationClip blockIdle = AnimationImportSetup.LoadClip(AnimationImportSetup.BlockIdlePath);
             AnimationClip blockEnd = AnimationImportSetup.LoadClip(AnimationImportSetup.BlockEndPath);
-            if (attack1 == null || attack2 == null || attack3 == null ||
+            if (attack1 == null || attack2 == null || attack3 == null || heavyAttack == null ||
                 blockStart == null || blockIdle == null || blockEnd == null)
             {
                 Debug.LogError($"{SetupUtility.LogPrefix} Kampf-Animationen fehlen (siehe Meldungen oben), Animator nicht vollständig gebaut.");
@@ -46,11 +47,13 @@ namespace ProjectHorizon.EditorTools
             });
             controller.AddParameter(IsBlockingParameter, AnimatorControllerParameterType.Bool);
 
-            // Angriffe: keine Übergänge, PlayerMeleeAttack blendet per Code hinein und zurück zur Locomotion
-            AnimationClip[] attacks = { attack1, attack2, attack3 };
+            // Angriffe: keine Übergänge, PlayerMeleeAttack blendet per Code hinein und zurück zur Locomotion.
+            // Das Tempo setzt PlayerMeleeAttack beim Start jedes Angriffs über den Parameter AttackSpeed.
+            AnimationClip[] attacks = { attack1, attack2, attack3, heavyAttack };
+            string[] stateNames = { "Attack1", "Attack2", "Attack3", "HeavyAttack" };
             for (int i = 0; i < attacks.Length; i++)
             {
-                AnimatorState state = AnimatorControllerSetup.AddState(baseStateMachine, $"Attack{i + 1}", attacks[i],
+                AnimatorState state = AnimatorControllerSetup.AddState(baseStateMachine, stateNames[i], attacks[i],
                     new Vector3(0f, 200f + i * 70f, 0f));
                 state.speedParameter = AttackSpeedParameter;
                 state.speedParameterActive = true;

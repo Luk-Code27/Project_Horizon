@@ -8,11 +8,16 @@ namespace ProjectHorizon.EditorTools
     /// Controller oder dem Gegner zusammenstoßen; getroffen wird über PlayerMeleeAttack.
     /// Die Ausrichtung wird aus den Knochen der Figur berechnet (Figur steht im Editor in T-Pose,
     /// Handflächen nach unten). Sitzt etwas schief, kann man „Sword“ bzw. „Shield“ im Editor drehen.
+    /// Ein vorhandener Schild wird bei jedem Aufruf auf die Werte unten gesetzt, das Schwert bleibt unverändert.
     /// </summary>
     public static class WeaponSetup
     {
         public const string SwordName = "Sword";
         public const string ShieldName = "Shield";
+
+        // Lage des Schilds: Mitte so weit vom Handgelenk Richtung Ellbogen und so weit außen über dem Unterarm (m)
+        private const float ShieldOffsetAlongForearm = 0.12f;
+        private const float ShieldOffsetOutward = 0.1f;
 
         public static void SetUp(GameObject player)
         {
@@ -41,14 +46,17 @@ namespace ProjectHorizon.EditorTools
                 Debug.Log($"{SetupUtility.LogPrefix} Schwert vorhanden, bleibt unverändert.");
             }
 
-            if (leftHand.Find(ShieldName) == null)
+            Transform shield = leftHand.Find(ShieldName);
+            if (shield == null)
             {
                 CreateShield(animator, leftHand, player.transform);
                 Debug.Log($"{SetupUtility.LogPrefix} Platzhalter-Schild an der linken Hand angebracht.");
             }
             else
             {
-                Debug.Log($"{SetupUtility.LogPrefix} Schild vorhanden, bleibt unverändert.");
+                GetShieldPose(animator, leftHand, player.transform, out Vector3 position, out Quaternion rotation);
+                shield.SetPositionAndRotation(position, rotation);
+                Debug.Log($"{SetupUtility.LogPrefix} Schild auf die aktuelle Lage am Unterarm gesetzt.");
             }
         }
 
@@ -108,21 +116,35 @@ namespace ProjectHorizon.EditorTools
             sword.SetParent(hand, true);
         }
 
-        /// <summary>Runder Schild am Unterarm, Außenseite zeigt vom Handrücken weg.</summary>
-        private static void CreateShield(Animator animator, Transform hand, Transform player)
+        /// <summary>
+        /// Lage des Schilds in der Welt: genau parallel zum Unterarm (sonst ragt der Rand schräg in den Arm)
+        /// und ein Stück außen auf der Seite des Handrückens.
+        /// </summary>
+        private static void GetShieldPose(Animator animator, Transform hand, Transform player,
+            out Vector3 position, out Quaternion rotation)
         {
             GetHandAxes(animator, false, hand, player, out _, out _, out Vector3 backOfHand);
             Transform lowerArm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             Vector3 forearm = (hand.position - lowerArm.position).normalized;
 
+            // Außenrichtung senkrecht zum Unterarm, damit die Schildfläche parallel zum Arm liegt
+            Vector3 outward = Vector3.ProjectOnPlane(backOfHand, forearm).normalized;
+
+            position = hand.position - forearm * ShieldOffsetAlongForearm + outward * ShieldOffsetOutward;
+            // Lokal Y = Außenseite des Schilds, lokal Z = entlang des Unterarms
+            rotation = Quaternion.LookRotation(forearm, outward);
+        }
+
+        /// <summary>Runder Schild am Unterarm, Außenseite zeigt vom Handrücken weg.</summary>
+        private static void CreateShield(Animator animator, Transform hand, Transform player)
+        {
+            GetShieldPose(animator, hand, player, out Vector3 position, out Quaternion rotation);
+
             Material shieldMaterial = SetupUtility.GetOrCreateMaterial("M_Shield", new Color(0.22f, 0.33f, 0.6f), 0.1f, 0.4f);
             Material metalMaterial = SetupUtility.GetOrCreateMaterial("M_SwordGuard", new Color(0.75f, 0.6f, 0.3f), 0.9f, 0.6f);
 
             Transform shield = new GameObject(ShieldName).transform;
-            // Mitte des Schilds auf dem Unterarm, kurz vor dem Handgelenk, etwas über dem Handrücken
-            shield.position = hand.position - forearm * 0.12f + backOfHand * 0.06f;
-            // Lokal Y = Außenseite des Schilds, lokal Z = entlang des Unterarms
-            shield.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(forearm, backOfHand), backOfHand);
+            shield.SetPositionAndRotation(position, rotation);
 
             SetupUtility.CreateVisualPrimitive(PrimitiveType.Cylinder, "Plate", shield,
                 Vector3.zero, new Vector3(0.6f, 0.012f, 0.6f), shieldMaterial);

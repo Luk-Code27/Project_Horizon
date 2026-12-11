@@ -7,7 +7,7 @@ namespace ProjectHorizon.EditorTools
 {
     /// <summary>
     /// Ergänzt den Player um den Nahkampf: Daten-Asset mit den Kampfwerten, PlayerActionState,
-    /// PlayerMeleeAttack und PlayerBlock. Vorhandene Komponenten und Werte bleiben unverändert.
+    /// PlayerAttackInput, MeleeHitDetector, PlayerAttackLunge, PlayerMeleeAttack und PlayerBlock. Vorhandene Komponenten und Werte bleiben unverändert.
     /// </summary>
     public static class PlayerCombatSetup
     {
@@ -19,9 +19,15 @@ namespace ProjectHorizon.EditorTools
             Animator animator = player.GetComponentInChildren<Animator>();
 
             SetupUtility.GetOrAddComponent<PlayerActionState>(player);
+            PlayerAttackInput attackInput = SetupUtility.GetOrAddComponent<PlayerAttackInput>(player);
+            MeleeHitDetector hitDetector = SetupUtility.GetOrAddComponent<MeleeHitDetector>(player);
+            PlayerAttackLunge lunge = SetupUtility.GetOrAddComponent<PlayerAttackLunge>(player);
             PlayerMeleeAttack meleeAttack = SetupUtility.GetOrAddComponent<PlayerMeleeAttack>(player);
             PlayerBlock block = SetupUtility.GetOrAddComponent<PlayerBlock>(player);
 
+            SetupUtility.SetSerializedReference(attackInput, "settings", settings);
+            SetupUtility.SetSerializedReference(hitDetector, "settings", settings);
+            SetupUtility.SetSerializedReference(lunge, "settings", settings);
             SetupUtility.SetSerializedReference(meleeAttack, "settings", settings);
             SetupUtility.SetSerializedReference(block, "settings", settings);
             if (animator != null)

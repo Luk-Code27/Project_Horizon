@@ -19,7 +19,7 @@ namespace ProjectHorizon.Combat
         [Tooltip("Bis zu diesem Anteil der Animation trifft der Schlag (Ende des Schwungs).")]
         [SerializeField, Range(0f, 1f)] private float hitEnd = 0.55f;
 
-        [Tooltip("Ab diesem Anteil startet der nächste Schlag, wenn vorher erneut geklickt wurde.")]
+        [Tooltip("Cancel-Fenster: ab diesem Anteil startet der nächste Schlag, wenn vorher erneut geklickt wurde.")]
         [SerializeField, Range(0f, 1f)] private float comboStart = 0.5f;
 
         [Tooltip("Ab diesem Anteil ist der Schlag vorbei und die Figur kann wieder laufen.")]

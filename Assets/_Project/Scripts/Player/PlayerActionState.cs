@@ -10,7 +10,7 @@ namespace ProjectHorizon.Player
     {
         private float attackSpeedMultiplier = 1f;
         private float blockSpeedMultiplier = 1f;
-        private bool attackAllowsRotation = true;
+        private float attackDeceleration;
 
         /// <summary>True, solange ein Schwertangriff läuft.</summary>
         public bool IsAttacking { get; private set; }
@@ -36,23 +36,22 @@ namespace ProjectHorizon.Player
             }
         }
 
-        /// <summary>Ob sich die Figur in Laufrichtung drehen darf.</summary>
-        public bool CanRotate => !IsAttacking || attackAllowsRotation;
+        /// <summary>Ob sich die Figur in Laufrichtung drehen darf. Beim Angriff dreht PlayerMeleeAttack die Figur selbst.</summary>
+        public bool CanRotate => !IsAttacking;
+
+        /// <summary>Eigene Bremskraft beim Angriff (m/s²), damit die Figur weich ausrollt. 0 = normale Bremskraft.</summary>
+        public float DecelerationOverride => IsAttacking ? attackDeceleration : 0f;
 
         /// <summary>Während eines Angriffs ist Springen gesperrt.</summary>
         public bool CanJump => !IsAttacking;
 
-        public void SetAttacking(bool attacking, float speedMultiplier)
+        /// <param name="speedMultiplier">Tempo-Faktor während des Angriffs.</param>
+        /// <param name="deceleration">Bremskraft in m/s² beim Abbremsen auf dieses Tempo.</param>
+        public void SetAttacking(bool attacking, float speedMultiplier, float deceleration)
         {
             IsAttacking = attacking;
             attackSpeedMultiplier = speedMultiplier;
-            attackAllowsRotation = true;
-        }
-
-        /// <summary>Während des Ausholens darf sich die Figur noch drehen, im Schwung nicht mehr.</summary>
-        public void SetAttackRotation(bool allowRotation)
-        {
-            attackAllowsRotation = allowRotation;
+            attackDeceleration = deceleration;
         }
 
         public void SetBlocking(bool blocking, float speedMultiplier)

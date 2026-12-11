@@ -38,6 +38,12 @@ namespace ProjectHorizon.Player
         /// <summary>True nur in dem Frame, in dem die Angriffs-Taste gedrückt wurde.</summary>
         public bool AttackPressedThisFrame { get; private set; }
 
+        /// <summary>True nur in dem Frame, in dem die Angriffs-Taste losgelassen wurde.</summary>
+        public bool AttackReleasedThisFrame { get; private set; }
+
+        /// <summary>True, solange die Angriffs-Taste gehalten wird.</summary>
+        public bool IsAttackHeld { get; private set; }
+
         /// <summary>True, solange die Block-Taste gehalten wird.</summary>
         public bool IsBlockHeld { get; private set; }
 
@@ -72,6 +78,8 @@ namespace ProjectHorizon.Player
             IsSprintHeld = sprintAction.action.IsPressed();
             JumpPressedThisFrame = jumpAction.action.WasPressedThisFrame();
             AttackPressedThisFrame = attackAction != null && attackAction.action.WasPressedThisFrame();
+            AttackReleasedThisFrame = attackAction != null && attackAction.action.WasReleasedThisFrame();
+            IsAttackHeld = attackAction != null && attackAction.action.IsPressed();
             IsBlockHeld = blockAction != null && blockAction.action.IsPressed();
         }
     }

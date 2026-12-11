@@ -43,7 +43,7 @@ namespace ProjectHorizon.Player
 
         private void Update()
         {
-            Vector3 moveDirection = GetMoveDirection(input.MoveInput);
+            Vector3 moveDirection = GetCameraRelativeDirection(input.MoveInput);
             bool hasInput = moveDirection.sqrMagnitude > 0.0001f;
 
             // Zielgeschwindigkeit: Laufen oder Rennen
@@ -57,6 +57,12 @@ namespace ProjectHorizon.Player
 
             // Weich beschleunigen bzw. abbremsen, in der Luft schwächer
             float rate = hasInput ? settings.Acceleration : settings.Deceleration;
+            bool isSlowingDown = targetVelocity.sqrMagnitude < horizontalVelocity.sqrMagnitude;
+            if (actionState != null && actionState.DecelerationOverride > 0f && isSlowingDown)
+            {
+                // Beim Angriff weich ausrollen statt schlagartig stehen bleiben
+                rate = actionState.DecelerationOverride;
+            }
             if (!gravity.IsGrounded)
             {
                 rate *= settings.AirControl;
@@ -75,7 +81,7 @@ namespace ProjectHorizon.Player
         }
 
         /// <summary>Wandelt die Eingabe in eine Richtung in der Welt um, bezogen auf die Blickrichtung der Kamera.</summary>
-        private Vector3 GetMoveDirection(Vector2 moveInput)
+        public Vector3 GetCameraRelativeDirection(Vector2 moveInput)
         {
             Vector3 forward = Vector3.forward;
             Vector3 right = Vector3.right;
@@ -88,6 +94,18 @@ namespace ProjectHorizon.Player
             }
 
             return Vector3.ClampMagnitude(forward * moveInput.y + right * moveInput.x, 1f);
+        }
+
+        /// <summary>Waagerechte Blickrichtung der Kamera (ohne Kamera: Blickrichtung der Figur).</summary>
+        public Vector3 GetCameraForward()
+        {
+            if (cameraTransform == null)
+            {
+                return transform.forward;
+            }
+
+            Vector3 forward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up);
+            return forward.sqrMagnitude > 0.0001f ? forward.normalized : transform.forward;
         }
 
         /// <summary>Dreht die Figur gleichmäßig in die angegebene Richtung.</summary>

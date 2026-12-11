@@ -27,6 +27,7 @@ namespace ProjectHorizon.EditorTools
         public const string Attack1Path = CombatFolder + "/sword and shield attack (4).fbx";
         public const string Attack2Path = CombatFolder + "/sword and shield slash.fbx";
         public const string Attack3Path = CombatFolder + "/sword and shield slash (3).fbx";
+        public const string HeavyAttackPath = CombatFolder + "/sword and shield slash (4).fbx";
         public const string BlockStartPath = CombatFolder + "/sword and shield block.fbx";
         public const string BlockIdlePath = CombatFolder + "/sword and shield block idle.fbx";
         public const string BlockEndPath = CombatFolder + "/sword and shield block (2).fbx";
@@ -46,6 +47,9 @@ namespace ProjectHorizon.EditorTools
             public int LastFrame;
             // true = Höhenbewegung der Hüfte bleibt sichtbar in der Pose, false = sie wird verworfen
             public bool BakeHeightIntoPose;
+            // true = waagerechte Bewegung der Hüfte wird aus der Pose herausgenommen und verworfen (die Figur bleibt
+            // mittig über dem Character Controller, der Vorwärtssatz kommt aus dem Code)
+            public bool DiscardHorizontalMotion;
         }
 
         private static readonly ClipSpec[] Specs =
@@ -65,6 +69,9 @@ namespace ProjectHorizon.EditorTools
             new ClipSpec { Path = Attack1Path, Name = "Attack1", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             new ClipSpec { Path = Attack2Path, Name = "Attack2", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             new ClipSpec { Path = Attack3Path, Name = "Attack3", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            // Schwerer Angriff: Sprungschlag mit gut 1 m Vorwärtsbewegung. Die Bewegung nach vorn kommt aus
+            // PlayerAttackLunge über den Character Controller, deshalb wird sie hier nicht in die Pose übernommen.
+            new ClipSpec { Path = HeavyAttackPath, Name = "HeavyAttack", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true, DiscardHorizontalMotion = true },
             new ClipSpec { Path = BlockStartPath, Name = "BlockStart", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             new ClipSpec { Path = BlockIdlePath, Name = "BlockIdle", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             new ClipSpec { Path = BlockEndPath, Name = "BlockEnd", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
@@ -145,7 +152,7 @@ namespace ProjectHorizon.EditorTools
             // die eigentliche Bewegung kommt aus den Spieler-Skripten (kein Root Motion)
             clip.lockRootRotation = true;
             clip.keepOriginalOrientation = true;
-            clip.lockRootPositionXZ = true;
+            clip.lockRootPositionXZ = !spec.DiscardHorizontalMotion;
             clip.keepOriginalPositionXZ = true;
             clip.lockRootHeightY = spec.BakeHeightIntoPose;
             clip.keepOriginalPositionY = spec.BakeHeightIntoPose;
