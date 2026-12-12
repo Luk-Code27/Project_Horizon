@@ -26,6 +26,12 @@ namespace ProjectHorizon.Player
         [Tooltip("Aktion für das Blocken, hier „Player/Block“ eintragen (rechte Maustaste).")]
         [SerializeField] private InputActionReference blockAction;
 
+        [Tooltip("Aktion für die Zielerfassung, hier „Player/LockOn“ eintragen (mittlere Maustaste oder Tab).")]
+        [SerializeField] private InputActionReference lockOnAction;
+
+        [Tooltip("Aktion für das Umsehen, hier „Player/Look“ eintragen. Im Lock-on wechselt die Maus damit das Ziel.")]
+        [SerializeField] private InputActionReference lookAction;
+
         /// <summary>Bewegungseingabe (x = links/rechts, y = vor/zurück), Länge höchstens 1.</summary>
         public Vector2 MoveInput { get; private set; }
 
@@ -46,6 +52,12 @@ namespace ProjectHorizon.Player
 
         /// <summary>True, solange die Block-Taste gehalten wird.</summary>
         public bool IsBlockHeld { get; private set; }
+
+        /// <summary>True nur in dem Frame, in dem die Lock-on-Taste gedrückt wurde.</summary>
+        public bool LockOnPressedThisFrame { get; private set; }
+
+        /// <summary>Umsehen-Eingabe dieses Frames (Maus: Bewegung in Pixeln).</summary>
+        public Vector2 LookInput { get; private set; }
 
         private void OnEnable()
         {
@@ -75,6 +87,21 @@ namespace ProjectHorizon.Player
             {
                 blockAction.action.Enable();
             }
+
+            // Zielerfassung ist ebenfalls optional
+            if (lockOnAction == null || lookAction == null)
+            {
+                Debug.LogWarning("PlayerInputReader: LockOn oder Look ist nicht eingetragen, die Zielerfassung geht nicht. " +
+                                 "Bitte Project Horizon > Testgelände erzeugen ausführen.", this);
+            }
+            if (lockOnAction != null)
+            {
+                lockOnAction.action.Enable();
+            }
+            if (lookAction != null)
+            {
+                lookAction.action.Enable();
+            }
         }
 
         private void Update()
@@ -86,6 +113,8 @@ namespace ProjectHorizon.Player
             AttackReleasedThisFrame = attackAction != null && attackAction.action.WasReleasedThisFrame();
             IsAttackHeld = attackAction != null && attackAction.action.IsPressed();
             IsBlockHeld = blockAction != null && blockAction.action.IsPressed();
+            LockOnPressedThisFrame = lockOnAction != null && lockOnAction.action.WasPressedThisFrame();
+            LookInput = lookAction != null ? lookAction.action.ReadValue<Vector2>() : Vector2.zero;
         }
     }
 }

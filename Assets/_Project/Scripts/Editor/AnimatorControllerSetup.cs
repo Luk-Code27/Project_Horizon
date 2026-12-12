@@ -152,7 +152,9 @@ namespace ProjectHorizon.EditorTools
             AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
 
             // Locomotion: weiches Überblenden zwischen Idle, Walk und Run je nach Geschwindigkeit
-            AnimatorState locomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree blendTree, 0);
+            AnimatorState locomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locomotionTree, 0);
+            // Im selben Zustand die Lock-on-Bewegung (Strafe), umgeschaltet über LockOnBlend (eigene Datei)
+            BlendTree blendTree = PlayerLockOnAnimatorSetup.SplitLocomotion(controller, locomotionTree);
             blendTree.blendType = BlendTreeType.Simple1D;
             blendTree.blendParameter = SpeedParameter;
             blendTree.useAutomaticThresholds = false;

@@ -39,6 +39,7 @@ namespace ProjectHorizon.Combat
         private PlayerAttackInput attackInput;
         private MeleeHitDetector hitDetector;
         private PlayerAttackLunge lunge;
+        private PlayerLockOn lockOn;
 
         private readonly Dictionary<string, float> clipLengths = new Dictionary<string, float>();
         private readonly List<int> unusedLightAttacks = new List<int>();
@@ -71,6 +72,8 @@ namespace ProjectHorizon.Combat
             attackInput = GetComponent<PlayerAttackInput>();
             hitDetector = GetComponent<MeleeHitDetector>();
             lunge = GetComponent<PlayerAttackLunge>();
+            // Optional: mit Zielerfassung zielen die Schläge auf den anvisierten Gegner
+            lockOn = GetComponent<PlayerLockOn>();
 
             if (animator == null)
             {
@@ -385,9 +388,16 @@ namespace ProjectHorizon.Combat
 
         /// <summary>
         /// Zielrichtung: Laufrichtung, wenn eine Richtung gedrückt wird, sonst (nur beim Start) die Blickrichtung der Kamera.
+        /// Im Lock-on immer die Richtung zum anvisierten Gegner.
         /// </summary>
         private void UpdateTargetDirection(bool useCameraWithoutInput)
         {
+            if (lockOn != null && lockOn.isActiveAndEnabled && lockOn.TryGetLockedDirection(out Vector3 toTarget))
+            {
+                targetDirection = toTarget;
+                return;
+            }
+
             Vector3 moveDirection = movement.GetCameraRelativeDirection(input.MoveInput);
             if (moveDirection.sqrMagnitude > 0.0001f)
             {

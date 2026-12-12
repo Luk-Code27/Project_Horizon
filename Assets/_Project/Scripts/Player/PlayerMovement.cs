@@ -1,9 +1,11 @@
+using ProjectHorizon.Combat;
 using UnityEngine;
 
 namespace ProjectHorizon.Player
 {
     /// <summary>
     /// Bewegt die Figur relativ zur Kamera (Laufen und Rennen) und dreht sie in Laufrichtung.
+    /// Mit Zielerfassung (PlayerLockOn) bewegt sie sich relativ zum Gegner und schaut ihn dabei an.
     /// Der Character Controller ist kein Physik-Rigidbody, deshalb läuft die Bewegung in Update.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(PlayerInputReader), typeof(PlayerGravity))]
@@ -19,6 +21,7 @@ namespace ProjectHorizon.Player
         private PlayerInputReader input;
         private PlayerGravity gravity;
         private PlayerActionState actionState;
+        private PlayerLockOn lockOn;
         private Vector3 horizontalVelocity;
 
         private void Awake()
@@ -28,6 +31,8 @@ namespace ProjectHorizon.Player
             gravity = GetComponent<PlayerGravity>();
             // Optional: ohne Kampf-Skripte läuft die Bewegung wie bisher
             actionState = GetComponent<PlayerActionState>();
+            // Optional: ohne Zielerfassung bleibt die Steuerung wie bisher
+            lockOn = GetComponent<PlayerLockOn>();
 
             if (cameraTransform == null && Camera.main != null)
             {
@@ -43,15 +48,30 @@ namespace ProjectHorizon.Player
 
         private void Update()
         {
-            Vector3 moveDirection = GetCameraRelativeDirection(input.MoveInput);
+            bool isLockedOn = lockOn != null && lockOn.isActiveAndEnabled && lockOn.IsLockedOn;
+            bool isStrafing = lockOn != null && lockOn.isActiveAndEnabled && lockOn.IsStrafing;
+
+            // Im Lock-on zählt WASD relativ zum Gegner, sonst relativ zur Kamera
+            Vector3 moveDirection = isLockedOn
+                ? lockOn.GetTargetRelativeDirection(input.MoveInput)
+                : GetCameraRelativeDirection(input.MoveInput);
             bool hasInput = moveDirection.sqrMagnitude > 0.0001f;
 
-            // Zielgeschwindigkeit: Laufen oder Rennen
-            float targetSpeed = input.IsSprintHeld ? settings.SprintSpeed : settings.WalkSpeed;
-            if (actionState != null)
+            float targetSpeed;
+            if (isStrafing)
             {
-                // Beim Angreifen und Blocken langsamer oder gar nicht
-                targetSpeed *= actionState.MoveSpeedMultiplier;
+                // Zum Gegner gedreht: eigenes, langsameres Tempo passend zu den Strafe-Clips
+                targetSpeed = lockOn.GetStrafeSpeed(moveDirection.normalized);
+            }
+            else
+            {
+                // Zielgeschwindigkeit: Laufen oder Rennen
+                targetSpeed = input.IsSprintHeld ? settings.SprintSpeed : settings.WalkSpeed;
+                if (actionState != null)
+                {
+                    // Beim Angreifen und Blocken langsamer oder gar nicht
+                    targetSpeed *= actionState.MoveSpeedMultiplier;
+                }
             }
             Vector3 targetVelocity = moveDirection * targetSpeed;
 
@@ -79,9 +99,14 @@ namespace ProjectHorizon.Player
             controller.Move(velocity * Time.deltaTime);
 
             bool canRotate = actionState == null || actionState.CanRotate;
-            if (hasInput && canRotate)
+            if (isStrafing && canRotate && lockOn.TryGetFacingDirection(out Vector3 facingDirection))
             {
-                RotateTowards(moveDirection);
+                // Lock-on oder Blocken: zum Gegner schauen, auch im Stand
+                RotateTowards(facingDirection, lockOn.Settings.TurnSpeed);
+            }
+            else if (hasInput && canRotate)
+            {
+                RotateTowards(moveDirection, settings.TurnSpeed);
             }
         }
 
@@ -113,12 +138,12 @@ namespace ProjectHorizon.Player
             return forward.sqrMagnitude > 0.0001f ? forward.normalized : transform.forward;
         }
 
-        /// <summary>Dreht die Figur gleichmäßig in die angegebene Richtung.</summary>
-        private void RotateTowards(Vector3 direction)
+        /// <summary>Dreht die Figur gleichmäßig (turnSpeed in Grad pro Sekunde) in die angegebene Richtung.</summary>
+        private void RotateTowards(Vector3 direction, float turnSpeed)
         {
             Quaternion targetRotation = Quaternion.LookRotation(direction, Vector3.up);
             transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation,
-                settings.TurnSpeed * Time.deltaTime);
+                turnSpeed * Time.deltaTime);
         }
     }
 }

@@ -13,11 +13,13 @@ namespace ProjectHorizon.EditorTools
     /// Legt den Testgegner „TestEnemy“ an: dieselbe Figur in anderer Farbe, mit Lebenspunkten, Trefferreaktion,
     /// Umfallen und Wiederauftauchen, einem kleinen Lebensbalken über dem Kopf, Platzhalter-Waffen und der Gegner-KI
     /// (Character Controller zum Laufen, Ausholen mit Kupfer-Licht, Angriffe).
+    /// Dazu ein Ziel für die Zielerfassung (LockOnTarget). Es gibt zwei Testgegner, damit sich der Zielwechsel testen lässt.
     /// Ein vorhandener Testgegner bleibt, nur fehlende Komponenten werden ergänzt.
     /// </summary>
     public static class TestEnemySetup
     {
         public const string EnemyName = "TestEnemy";
+        public const string SecondEnemyName = "TestEnemy2";
         private const string ModelName = "Model";
         private const string HealthBarName = "HealthBar";
         private const string EnemyMaterialName = "M_TestEnemy";
@@ -31,6 +33,10 @@ namespace ProjectHorizon.EditorTools
         private static readonly Vector3 StartPosition = new Vector3(0f, 0f, 0f);
         private static readonly Quaternion StartRotation = Quaternion.Euler(0f, 180f, 0f);
 
+        // Zweiter Testgegner: 4 m links daneben, etwas näher am Spieler, schräg zu ihm gedreht
+        private static readonly Vector3 SecondStartPosition = new Vector3(-4f, 0f, -1f);
+        private static readonly Quaternion SecondStartRotation = Quaternion.Euler(0f, 150f, 0f);
+
         // Größe des Colliders passend zur Figur (etwa 1,8 m groß)
         private const float ColliderHeight = 1.8f;
         private const float ColliderRadius = 0.3f;
@@ -40,18 +46,26 @@ namespace ProjectHorizon.EditorTools
         private const float HealthBarScale = 0.008f;
         private const float HealthBarHeight = 2.15f;
 
+        /// <summary>Legt beide Testgegner an bzw. ergänzt sie.</summary>
         public static void SetUp(AnimatorController enemyAnimatorController, GameObject player)
         {
-            GameObject enemy = SetupUtility.FindRootObject(EnemyName);
+            SetUpEnemy(enemyAnimatorController, player, EnemyName, StartPosition, StartRotation);
+            SetUpEnemy(enemyAnimatorController, player, SecondEnemyName, SecondStartPosition, SecondStartRotation);
+        }
+
+        private static void SetUpEnemy(AnimatorController enemyAnimatorController, GameObject player, string enemyName,
+            Vector3 startPosition, Quaternion startRotation)
+        {
+            GameObject enemy = SetupUtility.FindRootObject(enemyName);
             if (enemy == null)
             {
-                enemy = new GameObject(EnemyName);
-                enemy.transform.SetPositionAndRotation(StartPosition, StartRotation);
-                Debug.Log($"{SetupUtility.LogPrefix} Testgegner angelegt.");
+                enemy = new GameObject(enemyName);
+                enemy.transform.SetPositionAndRotation(startPosition, startRotation);
+                Debug.Log($"{SetupUtility.LogPrefix} Testgegner {enemyName} angelegt.");
             }
             else
             {
-                Debug.Log($"{SetupUtility.LogPrefix} Testgegner vorhanden, fehlende Teile werden ergänzt.");
+                Debug.Log($"{SetupUtility.LogPrefix} Testgegner {enemyName} vorhanden, fehlende Teile werden ergänzt.");
             }
 
             if (enemy.GetComponent<CapsuleCollider>() == null)
@@ -63,6 +77,8 @@ namespace ProjectHorizon.EditorTools
             }
 
             Health health = SetupUtility.GetOrAddComponent<Health>(enemy);
+            // Anvisierbar für die Zielerfassung
+            SetupUtility.GetOrAddComponent<LockOnTarget>(enemy);
             Transform model = GetOrCreateModel(enemy, enemyAnimatorController);
 
             // Trefferreaktion und Umfallen erst nach der Figur hinzufügen, sie brauchen ihren Animator

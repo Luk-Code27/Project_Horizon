@@ -12,7 +12,7 @@ namespace ProjectHorizon.EditorTools
     /// <summary>
     /// Richtet per Menübefehl das komplette Testgelände ein: Input-Datei an ihren Platz, Szene „TestGround“
     /// mit Boden und Hindernissen, animierte Spielerfigur mit Platzhalter-Waffen, Leben und Lebensleiste,
-    /// Cinemachine-Kamera, Mauszeiger-Sperre und ein Testgegner mit KI.
+    /// Cinemachine-Kamera, Mauszeiger-Sperre, Zielerfassung und zwei Testgegner mit KI.
     /// Kann beliebig oft ausgeführt werden: Vorhandenes bleibt erhalten, nur Fehlendes wird ergänzt.
     /// Nur im Editor verfügbar (liegt in einem Ordner „Editor“).
     /// Menü: Project Horizon > Testgelände erzeugen
@@ -65,7 +65,10 @@ namespace ProjectHorizon.EditorTools
                 SetupUtility.SetSerializedReference(unconscious, "screenFader", screenFader);
             }
 
-            // Testgegner mit KI, die den Player angreift
+            // Zielerfassung: Lock-on-Kamera, Marker im HUD (braucht Kamera und HUD von oben)
+            PlayerLockOnSetup.SetUp(player, cameraTarget);
+
+            // Zwei Testgegner mit KI, die den Player angreifen
             TestEnemySetup.SetUp(enemyAnimatorController, player);
 
             // Szene speichern und in die Build-Liste eintragen
