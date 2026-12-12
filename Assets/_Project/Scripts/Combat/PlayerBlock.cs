@@ -5,8 +5,8 @@ namespace ProjectHorizon.Combat
 {
     /// <summary>
     /// Blocken mit dem Schild, solange die rechte Maustaste gehalten wird. Die Animation läuft nur im
-    /// Oberkörper, die Beine laufen weiter. Der Testgegner greift noch nicht an, deshalb gibt es vorerst
-    /// nur die Haltung und den Status IsBlocking für später (z. B. weniger Schaden beim Blocken).
+    /// Oberkörper, die Beine laufen weiter. Was ein geblockter Treffer bewirkt (weniger Schaden, Parade),
+    /// entscheidet PlayerDamageReceiver über IsBlocking und BlockStartTime in PlayerActionState.
     /// </summary>
     [RequireComponent(typeof(PlayerInputReader), typeof(PlayerActionState))]
     [DefaultExecutionOrder(-60)]
@@ -71,8 +71,8 @@ namespace ProjectHorizon.Combat
 
         private void Update()
         {
-            // Während eines Schlags wird nicht geblockt, danach sofort, falls die Taste noch gehalten wird
-            bool blocking = input.IsBlockHeld && !actionState.IsAttacking;
+            // Während eines Schlags, nach einem Treffer und bewusstlos wird nicht geblockt, danach sofort, falls die Taste noch gehalten wird
+            bool blocking = input.IsBlockHeld && !actionState.IsAttacking && actionState.CanBlock;
 
             actionState.SetBlocking(blocking, settings.BlockMoveSpeedMultiplier);
             animator.SetBool(IsBlockingHash, blocking);

@@ -1,5 +1,6 @@
 using System.Linq;
 using ProjectHorizon.Combat;
+using ProjectHorizon.Enemy;
 using ProjectHorizon.UI;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -10,7 +11,8 @@ namespace ProjectHorizon.EditorTools
 {
     /// <summary>
     /// Legt den Testgegner „TestEnemy“ an: dieselbe Figur in anderer Farbe, mit Lebenspunkten, Trefferreaktion,
-    /// Umfallen und Wiederauftauchen sowie einem kleinen Lebensbalken über dem Kopf.
+    /// Umfallen und Wiederauftauchen, einem kleinen Lebensbalken über dem Kopf, Platzhalter-Waffen und der Gegner-KI
+    /// (Character Controller zum Laufen, Ausholen mit Kupfer-Licht, Angriffe).
     /// Ein vorhandener Testgegner bleibt, nur fehlende Komponenten werden ergänzt.
     /// </summary>
     public static class TestEnemySetup
@@ -19,6 +21,11 @@ namespace ProjectHorizon.EditorTools
         private const string ModelName = "Model";
         private const string HealthBarName = "HealthBar";
         private const string EnemyMaterialName = "M_TestEnemy";
+        private const string TelegraphLightName = "TelegraphLight";
+        private const string AISettingsPath = "Assets/_Project/ScriptableObjects/EnemyAISettings.asset";
+
+        // Character Controller wie beim Player
+        private const float ControllerSkinWidth = 0.03f;
 
         // 5 m vor dem Startpunkt des Spielers, mit Blick zu ihm
         private static readonly Vector3 StartPosition = new Vector3(0f, 0f, 0f);
@@ -33,7 +40,7 @@ namespace ProjectHorizon.EditorTools
         private const float HealthBarScale = 0.008f;
         private const float HealthBarHeight = 2.15f;
 
-        public static void SetUp(AnimatorController enemyAnimatorController)
+        public static void SetUp(AnimatorController enemyAnimatorController, GameObject player)
         {
             GameObject enemy = SetupUtility.FindRootObject(EnemyName);
             if (enemy == null)
@@ -73,6 +80,94 @@ namespace ProjectHorizon.EditorTools
             {
                 CreateHealthBar(enemy.transform, health);
             }
+
+            if (model != null)
+            {
+                // Schwert und Schild wie beim Spieler, damit man die Angriffe gut sieht
+                WeaponSetup.SetUp(enemy);
+                SetUpAI(enemy, model, player);
+            }
+        }
+
+        /// <summary>
+        /// Gegner-KI: Character Controller zum Laufen, Bewegung, Angriff, Kupfer-Licht fürs Ausholen und der Zustandsautomat.
+        /// Der Capsule Collider bleibt als Trefferfläche für das Schwert des Spielers.
+        /// </summary>
+        private static void SetUpAI(GameObject enemy, Transform model, GameObject player)
+        {
+            EnemyAISettings settings = GetOrCreateAISettings();
+            Animator animator = model.GetComponent<Animator>();
+
+            if (enemy.GetComponent<CharacterController>() == null)
+            {
+                CharacterController controller = enemy.AddComponent<CharacterController>();
+                controller.height = ColliderHeight;
+                controller.radius = ColliderRadius;
+                controller.skinWidth = ControllerSkinWidth;
+                controller.center = new Vector3(0f, ColliderHeight * 0.5f, 0f);
+                // Der Controller schwebt um die Skin Width über dem Boden, die Figur deshalb etwas tiefer setzen
+                model.localPosition = new Vector3(0f, -ControllerSkinWidth, 0f);
+                Debug.Log($"{SetupUtility.LogPrefix} Character Controller am Testgegner ergänzt.");
+            }
+
+            EnemyLocomotion locomotion = SetupUtility.GetOrAddComponent<EnemyLocomotion>(enemy);
+            EnemyTelegraph telegraph = SetupUtility.GetOrAddComponent<EnemyTelegraph>(enemy);
+            EnemyAttack attack = SetupUtility.GetOrAddComponent<EnemyAttack>(enemy);
+            EnemyBrain brain = SetupUtility.GetOrAddComponent<EnemyBrain>(enemy);
+
+            SetupUtility.SetSerializedReference(locomotion, "settings", settings);
+            SetupUtility.SetSerializedReference(locomotion, "animator", animator);
+            SetupUtility.SetSerializedReference(telegraph, "glowLight", GetOrCreateTelegraphLight(enemy.transform));
+            SetupUtility.SetSerializedReference(attack, "settings", settings);
+            SetupUtility.SetSerializedReference(attack, "animator", animator);
+            SetupUtility.SetSerializedReference(attack, "telegraph", telegraph);
+            SetupUtility.SetSerializedReference(brain, "settings", settings);
+            SetupUtility.SetSerializedReference(brain, "animator", animator);
+            if (player != null)
+            {
+                SetupUtility.SetSerializedReference(brain, "target", player.transform);
+            }
+
+            Debug.Log($"{SetupUtility.LogPrefix} Gegner-KI am Testgegner eingerichtet.");
+        }
+
+        /// <summary>Punktlicht vor der Brust, das beim Ausholen kupfern aufglüht. Anfangs aus.</summary>
+        private static Light GetOrCreateTelegraphLight(Transform enemy)
+        {
+            Transform existing = enemy.Find(TelegraphLightName);
+            if (existing != null && existing.TryGetComponent(out Light existingLight))
+            {
+                return existingLight;
+            }
+
+            GameObject lightObject = new GameObject(TelegraphLightName);
+            lightObject.transform.SetParent(enemy, false);
+            lightObject.transform.localPosition = new Vector3(0f, 1.3f, 0.45f);
+
+            Light light = lightObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(0.9f, 0.5f, 0.2f);
+            light.range = 3f;
+            light.intensity = 0f;
+            light.shadows = LightShadows.None;
+            light.enabled = false;
+            return light;
+        }
+
+        private static EnemyAISettings GetOrCreateAISettings()
+        {
+            EnemyAISettings settings = AssetDatabase.LoadAssetAtPath<EnemyAISettings>(AISettingsPath);
+            if (settings != null)
+            {
+                return settings;
+            }
+
+            // Neues Asset mit den Standardwerten aus EnemyAISettings
+            settings = ScriptableObject.CreateInstance<EnemyAISettings>();
+            AssetDatabase.CreateAsset(settings, AISettingsPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"{SetupUtility.LogPrefix} Werte der Gegner-KI angelegt: {AISettingsPath}");
+            return settings;
         }
 
         private static Transform GetOrCreateModel(GameObject enemy, AnimatorController enemyAnimatorController)

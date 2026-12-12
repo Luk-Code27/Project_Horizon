@@ -36,6 +36,19 @@ namespace ProjectHorizon.EditorTools
         public const string Hit2Path = CombatFolder + "/sword and shield impact (3).fbx";
         public const string DefeatPath = CombatFolder + "/sword and shield death.fbx";
 
+        // Spieler: Treffer beim Blocken (der Clip beginnt in der Blockhaltung) und Bewusstlos-Werden
+        public const string BlockImpactPath = CombatFolder + "/sword and shield impact.fbx";
+        public const string UnconsciousPath = CombatFolder + "/sword and shield death (2).fbx";
+
+        // Gegner: Laufen in alle Richtungen. Tempo der Clips laut Hüftbewegung: Gehen 1,6 m/s, Rennen 4,5 m/s,
+        // Rückwärts 1,2 m/s, Seitwärts 1,2–1,3 m/s (EnemyAISettings nutzt dieselben Werte, damit nichts rutscht)
+        public const string EnemyWalkPath = CombatFolder + "/sword and shield walk.fbx";
+        public const string EnemyRunPath = CombatFolder + "/sword and shield run.fbx";
+        public const string EnemyWalkBackPath = CombatFolder + "/sword and shield walk (2).fbx";
+        // In der FBX bewegt sich „strafe (2)“ zur linken Seite der Figur, „strafe“ zur rechten
+        public const string EnemyStrafeLeftPath = CombatFolder + "/sword and shield strafe (2).fbx";
+        public const string EnemyStrafeRightPath = CombatFolder + "/sword and shield strafe.fbx";
+
         /// <summary>Gewünschte Einstellungen für einen Clip.</summary>
         private struct ClipSpec
         {
@@ -80,6 +93,18 @@ namespace ProjectHorizon.EditorTools
             new ClipSpec { Path = Hit2Path, Name = "Hit2", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
             // Umfallen nach hinten: die Bewegung des Körpers bleibt sichtbar, ohne Wunden oder Blut
             new ClipSpec { Path = DefeatPath, Name = "Defeat", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+
+            // Spieler: Schild fängt einen Schlag ab (nur Oberkörper) und Zusammensacken bei 0 Lebenspunkten.
+            // Beim Zusammensacken bleibt der Körper über dem Character Controller, die Bewegung nach vorn wird verworfen.
+            new ClipSpec { Path = BlockImpactPath, Name = "BlockImpact", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true },
+            new ClipSpec { Path = UnconsciousPath, Name = "Unconscious", Loop = false, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true, DiscardHorizontalMotion = true },
+
+            // Gegner: Laufen über den Character Controller, die Vorwärts- und Seitwärtsbewegung der Clips wird verworfen
+            new ClipSpec { Path = EnemyWalkPath, Name = "EnemyWalk", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true, DiscardHorizontalMotion = true },
+            new ClipSpec { Path = EnemyRunPath, Name = "EnemyRun", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true, DiscardHorizontalMotion = true },
+            new ClipSpec { Path = EnemyWalkBackPath, Name = "EnemyWalkBack", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true, DiscardHorizontalMotion = true },
+            new ClipSpec { Path = EnemyStrafeLeftPath, Name = "EnemyStrafeLeft", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true, DiscardHorizontalMotion = true },
+            new ClipSpec { Path = EnemyStrafeRightPath, Name = "EnemyStrafeRight", Loop = true, FirstFrame = -1, LastFrame = -1, BakeHeightIntoPose = true, DiscardHorizontalMotion = true },
         };
 
         /// <param name="overwriteGenerated">true = auch Clips neu einstellen, die dieses Skript schon angelegt hat.</param>

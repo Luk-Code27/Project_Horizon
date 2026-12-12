@@ -49,6 +49,14 @@ namespace ProjectHorizon.Combat
             }
         }
 
+        /// <summary>Setzt ein neues Maximum (z. B. aus einem Settings-Asset) und füllt die Lebenspunkte auf.</summary>
+        public void SetMaxHealth(float value)
+        {
+            maxHealth = Mathf.Max(1f, value);
+            CurrentHealth = maxHealth;
+            Changed?.Invoke(this);
+        }
+
         /// <summary>Setzt die Lebenspunkte wieder auf voll (z. B. beim Wiederauftauchen).</summary>
         public void ResetHealth()
         {

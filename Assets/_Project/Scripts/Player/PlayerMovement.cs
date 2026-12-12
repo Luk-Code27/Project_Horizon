@@ -71,6 +71,11 @@ namespace ProjectHorizon.Player
 
             // Waagerechte und senkrechte Bewegung zusammen ausführen
             Vector3 velocity = horizontalVelocity + Vector3.up * gravity.VerticalVelocity;
+            if (actionState != null)
+            {
+                // Rückstoß o. Ä. in dieselbe Bewegung einrechnen (nur ein Move pro Frame)
+                velocity += actionState.ExternalVelocity;
+            }
             controller.Move(velocity * Time.deltaTime);
 
             bool canRotate = actionState == null || actionState.CanRotate;

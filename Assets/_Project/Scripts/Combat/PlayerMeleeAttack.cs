@@ -53,6 +53,9 @@ namespace ProjectHorizon.Combat
         /// <summary>True, solange ein Angriff läuft.</summary>
         public bool IsAttacking => currentAttack != NoAttackId;
 
+        /// <summary>True, solange der schwere Angriff läuft (er kann Gegnerangriffe unterbrechen).</summary>
+        public bool IsHeavyAttack => IsHeavy;
+
         private bool IsHeavy => currentAttack == HeavyAttackId;
 
         private MeleeAttackStep CurrentStep => IsHeavy ? settings.HeavyAttack : settings.ComboSteps[currentAttack];
@@ -168,6 +171,13 @@ namespace ProjectHorizon.Combat
                 return;
             }
 
+            // Getroffen oder bewusstlos: Angriff abbrechen, die Animation übernimmt die Trefferreaktion
+            if (!actionState.CanAttack)
+            {
+                CancelAttack();
+                return;
+            }
+
             // Fällt die Figur von einer Kante, wird der Angriff abgebrochen
             if (!gravity.IsGrounded)
             {
@@ -240,6 +250,11 @@ namespace ProjectHorizon.Combat
         {
             // Input Buffer: ein Klick kurz vorher (z. B. vor der Landung) zählt noch
             if (!attackInput.TryGetRequest(Time.time - settings.InputBufferTime, out AttackRequest request))
+            {
+                return;
+            }
+
+            if (!actionState.CanAttack)
             {
                 return;
             }
@@ -339,6 +354,26 @@ namespace ProjectHorizon.Combat
             currentAttack = NoAttackId;
             actionState.SetAttacking(false, 1f, 0f);
             animator.CrossFadeInFixedTime(LocomotionStateName, settings.CrossFadeOut, 0);
+        }
+
+        /// <summary>
+        /// Bricht einen laufenden Angriff ab, ohne zur Locomotion zurückzublenden. Für Trefferreaktion und
+        /// Bewusstlosigkeit, die selbst ihre Animation starten.
+        /// </summary>
+        public void CancelAttack()
+        {
+            if (!IsAttacking)
+            {
+                return;
+            }
+
+            if (logDebug)
+            {
+                Debug.Log("[Kampf] Angriff abgebrochen (getroffen oder bewusstlos).", this);
+            }
+
+            currentAttack = NoAttackId;
+            actionState.SetAttacking(false, 1f, 0f);
         }
 
         private float GetDuration()

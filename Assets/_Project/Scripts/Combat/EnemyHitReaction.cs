@@ -28,6 +28,12 @@ namespace ProjectHorizon.Combat
         [Tooltip("Überblendzeit in die Trefferanimation (Sekunden).")]
         [SerializeField, Range(0f, 0.3f)] private float hitCrossFade = 0.05f;
 
+        /// <summary>
+        /// Ob ein Treffer die Trefferanimation abspielt. Die Gegner-KI schaltet das während eines eigenen Angriffs
+        /// und beim Taumeln aus, dann leuchtet der Gegner nur rot auf.
+        /// </summary>
+        public bool PlayAnimation { get; set; } = true;
+
         private Health health;
         private Renderer[] renderers;
         private Color[] originalColors;
@@ -81,7 +87,7 @@ namespace ProjectHorizon.Combat
             flashRoutine = StartCoroutine(Flash());
 
             // Beim letzten Treffer übernimmt EnemyDefeat die Animation (Umfallen)
-            if (!health.IsDefeated && animator != null)
+            if (!health.IsDefeated && animator != null && PlayAnimation)
             {
                 animator.CrossFadeInFixedTime(HitStateNames[nextHitState], hitCrossFade, 0, 0f);
                 nextHitState = (nextHitState + 1) % HitStateNames.Length;

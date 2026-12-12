@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -11,7 +12,7 @@ namespace ProjectHorizon.Combat
     public class EnemyDefeat : MonoBehaviour
     {
         private const string DefeatStateName = "Defeat";
-        private const string IdleStateName = "Idle";
+        private const string IdleStateName = "Locomotion";
 
         [Tooltip("Sichtbare Figur (Kind-Objekt „Model“). Sie wird ausgeblendet und wieder eingeblendet.")]
         [SerializeField] private Transform model;
@@ -32,6 +33,9 @@ namespace ProjectHorizon.Combat
 
         [Tooltip("Wartezeit nach dem Verschwinden, bis der Gegner wieder auftaucht (Sekunden).")]
         [SerializeField, Range(0f, 60f)] private float respawnDelay = 5f;
+
+        /// <summary>Wird gemeldet, sobald der Gegner wieder aufgetaucht ist (volles Leben, sichtbar).</summary>
+        public event Action Respawned;
 
         private Health health;
         private Collider[] colliders;
@@ -105,6 +109,13 @@ namespace ProjectHorizon.Combat
             Respawn();
         }
 
+        /// <summary>Bricht das Umfallen bzw. die Wartezeit ab und lässt den Gegner sofort wieder auftauchen.</summary>
+        public void ResetNow()
+        {
+            StopAllCoroutines();
+            Respawn();
+        }
+
         private void Respawn()
         {
             if (model != null)
@@ -119,6 +130,7 @@ namespace ProjectHorizon.Combat
 
             SetCollidersEnabled(true);
             health.ResetHealth();
+            Respawned?.Invoke();
         }
 
         private void SetCollidersEnabled(bool value)
